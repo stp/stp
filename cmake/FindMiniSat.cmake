@@ -82,10 +82,10 @@ if(NOT MiniSat_FOUND_SYSTEM)
     # STP maintains a fork: upstream MiniSat 2.2 has not moved since 2010 and
     # does not build with a current compiler. A commit rather than a tag,
     # because stp/minisat carries only the upstream 2.0/2.2.x release tags,
-    # none of which name the fork's own history. This one is on the fork's
-    # ipasir-up branch: the terminator below, and the IPASIR-UP external
-    # propagator interface that lib/Sat/MinisatCore.cpp bridges to.
-    set(MiniSat_VERSION "b3b4500e1815c924aa2e7fb204eec851ce134d26")
+    # none of which name the fork's own history. This one is the fork's
+    # master: the terminator below, and the IPASIR-UP external propagator
+    # interface that lib/Sat/MinisatCore.cpp bridges to.
+    set(MiniSat_VERSION "33b21dafdf5a599a353934b7d12d1affcc80bc2a")
 
     set(MiniSat_ARCHIVE
         "${CMAKE_STATIC_LIBRARY_PREFIX}minisat${CMAKE_STATIC_LIBRARY_SUFFIX}")
