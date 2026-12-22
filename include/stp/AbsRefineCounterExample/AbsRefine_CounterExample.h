@@ -261,6 +261,9 @@ public:
                                       const SymbolVisible& visible = {});
   // The define-fun of every active uninterpreted function.
   void PrintFunctionModelsSMTLIB2(std::ostream& os);
+  // Fatal if applications were lowered and nothing is certified: the
+  // defaults a sat model's readers fall back on are not a model then.
+  void requireCertifiedFunctionModel() const;
   void outputLine(std::ostream& os, const ASTNode &f, ASTNode se);
   
   void PrintArrayValueSMTLIB2(std::ostream& os, const ASTNode& array);

@@ -2882,6 +2882,13 @@ void AbsRefine_CounterExample::PrintFullCounterExampleSMTLIB2(
   os.flush();
 }
 
+void AbsRefine_CounterExample::requireCertifiedFunctionModel() const
+{
+  if (ufTheoryAdapter != NULL && !ufTheoryAdapter->hasCertifiedModel())
+    FatalError("UF model: the solve lowered applications but certified no "
+               "interpretation of their functions");
+}
+
 void AbsRefine_CounterExample::PrintFunctionModelsSMTLIB2(std::ostream& os)
 {
   const UFTheoryAdapter* certified = NULL;
@@ -2897,11 +2904,7 @@ void AbsRefine_CounterExample::PrintFunctionModelsSMTLIB2(std::ostream& os)
   else if (bm->UserFlags.enable_uninterpreted_functions &&
            bm->getUFContextIfAny() != NULL)
   {
-    // The defaults below are a model only of functions the solve had no
-    // application of, and an adapter is installed only when it had some.
-    if (ufTheoryAdapter != NULL)
-      FatalError("UF model: the solve lowered applications but certified no "
-                 "interpretation of their functions");
+    requireCertifiedFunctionModel();
     // A Real has no packed zero to seed with; those functions are printed
     // from the exact model below.
     std::vector<const UFDecl*> seeded;

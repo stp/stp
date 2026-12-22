@@ -2471,6 +2471,9 @@ void Cpp_interface::getValue(const std::vector<GetValueTerm>& terms)
   // SAT backend with it -- in every batch session that printed a model.
   if (GlobalSTP != NULL && GlobalSTP->hasIncrementalSolver())
     GlobalSTP->getIncrementalSolver()->materializePendingModel();
+  // The evaluator completes an application nothing certified with a default.
+  if (GlobalSTP != NULL)
+    GlobalSTP->Ctr_Example->requireCertifiedFunctionModel();
 
   std::ostringstream os;
 
@@ -2554,6 +2557,7 @@ void Cpp_interface::getAssignment()
     refuseCurrentCommand("get-assignment: no model is available for the current context");
   if (GlobalSTP->hasIncrementalSolver())
     GlobalSTP->getIncrementalSolver()->materializePendingModel();
+  GlobalSTP->Ctr_Example->requireCertifiedFunctionModel();
   std::map<std::string, ASTNode> labels;
   for (const auto& definition : functions)
     if (definition.second.named &&

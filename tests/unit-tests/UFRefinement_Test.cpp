@@ -564,6 +564,7 @@ TEST(UFRefinement, ModelPrinterDefaultsOnlyWithoutAnAdapter)
 {
   RefinementFixture fixture;
   std::ostringstream vacuous;
+  fixture.counterexample.requireCertifiedFunctionModel();
   fixture.counterexample.PrintFunctionModelsSMTLIB2(vacuous);
   EXPECT_NE(vacuous.str().find("define-fun"), std::string::npos)
       << vacuous.str();
@@ -574,6 +575,9 @@ TEST(UFRefinement, ModelPrinterDefaultsOnlyWithoutAnAdapter)
   fixture.counterexample.setUFTheoryAdapter(&adapter);
   std::ostringstream uncertified;
   EXPECT_DEATH(fixture.counterexample.PrintFunctionModelsSMTLIB2(uncertified),
+               "certified no interpretation");
+  // what get-value and get-assignment ask before they evaluate
+  EXPECT_DEATH(fixture.counterexample.requireCertifiedFunctionModel(),
                "certified no interpretation");
   fixture.counterexample.setUFTheoryAdapter(NULL);
 }
