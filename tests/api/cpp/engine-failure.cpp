@@ -36,6 +36,7 @@ THE SOFTWARE.
 #define STP_API_INTERNAL 1
 #include "../../../lib/Api/Internal.h"
 #include "../../../lib/Api/c/stp_c_internal.h"
+#include "stp/UninterpretedFunctions/UFRefinement.h"
 
 #include <gtest/gtest.h>
 
@@ -238,6 +239,53 @@ TEST(EngineFailure, the_c_layer_refuses_the_reads_it_answers_itself)
   stp_solver_delete(s);
   stp_tm_release_all(tm);
   stp_tm_release(tm);
+}
+
+// A sat model gives a function a default interpretation only when the solve
+// had no application of it. With applications lowered and nothing certified
+// the defaults would be an unchecked guess (#1284): an engine failure, forced
+// here by withdrawing the certificate behind the solver's back.
+TEST(EngineFailure, a_sat_model_with_uncertified_applications_is_an_engine_failure)
+{
+  TermManager tm;
+  Options o;
+  o.set_bool("produce-models", true);
+  Solver s(tm, o);
+  const Term f = tm.declare("f", tm.mk_fun_sort({tm.mk_bv_sort(8)}, tm.mk_bv_sort(8)));
+  const Term x = tm.declare("x", tm.mk_bv_sort(8));
+  const Term y = tm.declare("y", tm.mk_bv_sort(8));
+  s.add(bvult(f(x), f(y)));
+  ASSERT_TRUE(s.check_sat().is_sat());
+  stp::UFTheoryAdapter* adapter = s.impl()->stp->Ctr_Example->getUFTheoryAdapter();
+  ASSERT_NE(adapter, nullptr);
+  ASSERT_TRUE(adapter->hasCertifiedModel());
+  adapter->invalidateCertifiedModel();
+
+  try
+  {
+    (void)s.model();
+    FAIL() << "a model with default interpretations was published";
+  }
+  catch (const Error& e)
+  {
+    EXPECT_EQ(e.code(), ErrorCode::INTERNAL) << e.what();
+    EXPECT_NE(std::string(e.what()).find("certified no interpretation"), std::string::npos)
+        << e.what();
+  }
+  // poisoned, not left to fail the same way at every later call
+  for (const std::function<void()>& later : std::vector<std::function<void()>>{
+           [&] { s.push(); }, [&] { (void)s.check_sat(); }, [&] { (void)tm.mk_bv_sort(16); }})
+  {
+    try
+    {
+      later();
+      FAIL() << "a call on the poisoned manager succeeded";
+    }
+    catch (const Error& e)
+    {
+      EXPECT_EQ(e.code(), ErrorCode::STATE) << e.what();
+    }
+  }
 }
 
 // Anything else the engine throws unwinds through it as a failure does, and
