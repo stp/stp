@@ -243,8 +243,8 @@ TEST_P(RealSessions, ZeroConflictBudgetDoesNotOutliveCheck)
 }
 
 // A Real comparison inside a bit-vector argument of a Boolean application is
-// first seen at the check, in the congruence constraint a second application
-// brings. It is a query STP cannot decide, not an engine failure: unknown,
+// first seen at the check, in the definition that names the argument once a
+// second application exists. It is a query STP cannot decide, not an engine failure: unknown,
 // with the solver and the manager as they were.
 TEST_P(RealSessions, RealComparisonInAFunctionArgumentIsUnknown)
 {

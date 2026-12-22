@@ -1059,7 +1059,8 @@ STP::TopLevelSTPAux(SATSolver& NewSolver, const ASTNode& original_input,
       // Nor is a query the frontend does not support. An assertion is
       // refused for that when it is made, but a Boolean application is one
       // opaque atom there, and what its arguments hold is first seen here,
-      // in the congruence constraints lowering made of them.
+      // in the definitions lowering names them by once the function is
+      // applied twice.
       const lra::FrontendFailure* const refused =
           dynamic_cast<const lra::FrontendFailure*>(&thrown);
       if (refused != NULL &&
