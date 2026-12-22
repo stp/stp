@@ -36,6 +36,7 @@ THE SOFTWARE.
 #define STP_API_INTERNAL 1
 #include "../../../lib/Api/Internal.h"
 #include "../../../lib/Api/c/stp_c_internal.h"
+#include "stp/UninterpretedFunctions/UFRefinement.h"
 
 #include <gtest/gtest.h>
 
@@ -238,6 +239,88 @@ TEST(EngineFailure, the_c_layer_refuses_the_reads_it_answers_itself)
   stp_solver_delete(s);
   stp_tm_release_all(tm);
   stp_tm_release(tm);
+}
+
+// A sat model gives a function a default interpretation only when the solve
+// had no application of it. With applications lowered and nothing certified
+// the defaults would be an unchecked guess (#1284): an engine failure, forced
+// here by withdrawing the certificate behind the solver's back.
+TEST(EngineFailure, a_sat_model_with_uncertified_applications_is_an_engine_failure)
+{
+  TermManager tm;
+  Options o;
+  o.set_bool("produce-models", true);
+  Solver s(tm, o);
+  const Term f = tm.declare("f", tm.mk_fun_sort({tm.mk_bv_sort(8)}, tm.mk_bv_sort(8)));
+  const Term x = tm.declare("x", tm.mk_bv_sort(8));
+  const Term y = tm.declare("y", tm.mk_bv_sort(8));
+  s.add(bvult(f(x), f(y)));
+  ASSERT_TRUE(s.check_sat().is_sat());
+  stp::UFTheoryAdapter* adapter = s.impl()->stp->Ctr_Example->getUFTheoryAdapter();
+  ASSERT_NE(adapter, nullptr);
+  ASSERT_TRUE(adapter->hasCertifiedModel());
+  adapter->invalidateCertifiedModel();
+
+  try
+  {
+    (void)s.model();
+    FAIL() << "a model with default interpretations was published";
+  }
+  catch (const Error& e)
+  {
+    EXPECT_EQ(e.code(), ErrorCode::INTERNAL) << e.what();
+    EXPECT_NE(std::string(e.what()).find("certified no interpretation"), std::string::npos)
+        << e.what();
+  }
+  // poisoned, not left to fail the same way at every later call
+  for (const std::function<void()>& later : std::vector<std::function<void()>>{
+           [&] { s.push(); }, [&] { (void)s.check_sat(); }, [&] { (void)tm.mk_bv_sort(16); }})
+  {
+    try
+    {
+      later();
+      FAIL() << "a call on the poisoned manager succeeded";
+    }
+    catch (const Error& e)
+    {
+      EXPECT_EQ(e.code(), ErrorCode::STATE) << e.what();
+    }
+  }
+}
+
+// A candidate after unknown has certified nothing by design: it takes the
+// defaults, and the guard above leaves it alone. The search is stopped
+// between two rounds of function refinement: the first candidate has x = y
+// against f(x) != f(y), and telling them apart means factoring.
+TEST(EngineFailure, a_candidate_after_unknown_takes_default_interpretations)
+{
+  TermManager tm;
+  Options o;
+  o.set_bool("produce-models", true);
+  Solver s(tm, o);
+  const Sort bv = tm.mk_bv_sort(64);
+  const Term f = tm.declare("f", tm.mk_fun_sort({bv}, bv));
+  const Term x = tm.declare("x", bv);
+  const Term y = tm.declare("y", bv);
+  const Term a = tm.declare("a", bv);
+  const Term b = tm.declare("b", bv);
+  const Term one = tm.mk_bv(64, 1);
+  const Term half = tm.mk_bv(64, std::uint64_t(1) << 32);
+  s.add(f(x) != f(y));
+  s.add(implies(x != y, a * b == tm.mk_bv(64, 0xC96B1A6F3A1E5C1Dull) && bvugt(a, one) &&
+                            bvugt(b, one) && bvult(a, half) && bvult(b, half)));
+  CheckBudget budget;
+  budget.conflicts = 50;
+  const Result r = s.check_sat({}, budget);
+  ASSERT_TRUE(r.is_unknown()) << r.str();
+  const stp::UFTheoryAdapter* adapter = s.impl()->stp->Ctr_Example->getUFTheoryAdapter();
+  ASSERT_NE(adapter, nullptr);
+  ASSERT_FALSE(adapter->hasCertifiedModel());
+  ASSERT_TRUE(s.candidate_model().has_value());
+  const FunctionValue fv = s.candidate_model()->function_value(f);
+  EXPECT_TRUE(fv.entries().empty());
+  EXPECT_TRUE(fv.else_value().same_as(tm.mk_bv(64, 0)));
+  EXPECT_EQ(tm.mk_bv_sort(16).bv_size(), 16u); // not poisoned
 }
 
 // Anything else the engine throws unwinds through it as a failure does, and

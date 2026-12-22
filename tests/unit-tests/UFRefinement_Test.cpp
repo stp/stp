@@ -39,6 +39,7 @@ THE SOFTWARE.
 
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <sstream>
 #include <vector>
 
 using namespace stp;
@@ -554,6 +555,31 @@ TEST(UFRefinement, RejectsMalformedPreencodedLeavesBeforeSATMutation)
   fixture.tosat.bind(leaf, {2, ~0u});
   EXPECT_DEATH(adapter.encodePendingLemmas(solver, &fixture.tosat),
                "unencoded SAT bit");
+}
+
+// The printer's default interpretations are a model only when the solve had
+// no application to certify; with an adapter installed and nothing certified
+// they would be an unchecked guess (#1284).
+TEST(UFRefinement, ModelPrinterDefaultsOnlyWithoutAnAdapter)
+{
+  RefinementFixture fixture;
+  std::ostringstream vacuous;
+  fixture.counterexample.requireCertifiedFunctionModel();
+  fixture.counterexample.PrintFunctionModelsSMTLIB2(vacuous);
+  EXPECT_NE(vacuous.str().find("define-fun"), std::string::npos)
+      << vacuous.str();
+
+  UFBatchAdapter adapter(&fixture.manager);
+  adapter.beginQuery(&fixture.batchView);
+  ASSERT_FALSE(adapter.hasCertifiedModel());
+  fixture.counterexample.setUFTheoryAdapter(&adapter);
+  std::ostringstream uncertified;
+  EXPECT_DEATH(fixture.counterexample.PrintFunctionModelsSMTLIB2(uncertified),
+               "certified no interpretation");
+  // what get-value and get-assignment ask before they evaluate
+  EXPECT_DEATH(fixture.counterexample.requireCertifiedFunctionModel(),
+               "certified no interpretation");
+  fixture.counterexample.setUFTheoryAdapter(NULL);
 }
 
 TEST(UFRefinement, BatchCNFEliminatesIdenticalPremiseAndReusesCache)

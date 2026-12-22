@@ -243,6 +243,13 @@ std::shared_ptr<const ModelSnapshot> SolverImpl::take_snapshot(Verdict v)
     seed = adapter->certifiedModelSeed();
   else if (UFContext* ctx = bm->getUFContextIfAny())
   {
+    // The vacuous seed is a model only of functions the solve had no
+    // application of, and an adapter is installed only when it had some. A
+    // candidate after unknown has certified nothing and may still take it.
+    // An engine failure, so that the manager is poisoned as the printer's is.
+    if (adapter != nullptr && v == Verdict::SAT)
+      stp::FatalError("UF model: the solve lowered applications but certified no "
+                      "interpretation of their functions");
     // the vacuous seed of each function whose values are bit-carried; one
     // over Reals gets its table from the exact model below (a Real has no
     // bit-level default to seed it with)
