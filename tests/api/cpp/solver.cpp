@@ -100,6 +100,25 @@ TEST_F(SolverTest, assertion_stack)
   API_EXPECT_ERROR(ErrorCode::FOREIGN_MANAGER, s.check_sat({other.mk_true()}));
   API_EXPECT_ERROR(ErrorCode::SORT_MISMATCH, s.check_sat({x}));
   API_EXPECT_ERROR(ErrorCode::SORT_MISMATCH, s.entails(x));
+  // a predicate symbol is a function, not a formula (#1389), declared or
+  // defined
+  const Term pred = tm.declare("pred", tm.mk_fun_sort({tm.mk_bool_sort()}, tm.mk_bool_sort()));
+  API_EXPECT_ERROR(ErrorCode::SORT_MISMATCH, s.add(pred));
+  API_EXPECT_ERROR(ErrorCode::SORT_MISMATCH, s.check_sat({pred}));
+  API_EXPECT_ERROR(ErrorCode::SORT_MISMATCH, s.entails(pred));
+  s.parse_smt2("(define-fun defined ((a Bool)) Bool (not a))");
+  const Term defined = *tm.symbol("defined");
+  ASSERT_TRUE(defined.sort().is_fun());
+  API_EXPECT_ERROR(ErrorCode::SORT_MISMATCH, s.add(defined));
+  API_EXPECT_ERROR(ErrorCode::SORT_MISMATCH, s.check_sat({defined}));
+  API_EXPECT_ERROR(ErrorCode::SORT_MISMATCH, s.entails(defined));
+  // its application is one
+  s.push();
+  s.add(pred(tm.mk_true()));
+  s.add(defined(tm.mk_false()));
+  EXPECT_TRUE(s.check_sat().is_sat());
+  EXPECT_TRUE(s.entails(pred(tm.mk_true())).is_valid());
+  s.pop();
   EXPECT_EQ(s.assertions().size(), 1u);
   s.add(tm.mk_true());
   s.add(tm.mk_false());
