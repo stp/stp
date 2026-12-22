@@ -35,6 +35,7 @@ THE SOFTWARE.
 
 #define STP_API_INTERNAL 1
 #include "../../../lib/Api/Internal.h"
+#include "../../../lib/Api/c/stp_c_internal.h"
 
 #include <gtest/gtest.h>
 
@@ -160,6 +161,83 @@ TEST(EngineFailure, an_engine_failure_is_internal_and_poisons_the_manager)
   Solver t(fresh);
   t.add(fresh.declare("z", fresh.mk_bv_sort(4)) == 3);
   EXPECT_TRUE(t.check_sat().is_sat());
+}
+
+// The C layer answers some reads itself: a model copy, the indexed views it
+// builds at the first read, a solver's last reason. Those reach no C++ method
+// to refuse them, and answered on a poisoned manager while the same read on a
+// handle whose view was not yet built was refused (#1390).
+TEST(EngineFailure, the_c_layer_refuses_the_reads_it_answers_itself)
+{
+  stp_tm tm = stp_tm_new(nullptr);
+  stp_sort bv8 = stp_mk_bv_sort(tm, 8);
+  stp_term x = stp_declare(tm, "x", bv8);
+  stp_term zero = stp_mk_bv_uint64(tm, 8, 0);
+  stp_term arr = stp_declare(tm, "arr", stp_mk_array_sort(tm, bv8, bv8));
+  stp_term g = stp_declare(tm, "g", stp_mk_fun_sort(tm, 1, &bv8, bv8));
+  stp_term a = stp_declare(tm, "a", stp_mk_bool_sort(tm));
+  stp_result res;
+
+  stp_solver s = stp_solver_new(tm, nullptr);
+  ASSERT_EQ(stp_solver_assert(s, stp_eq(tm, x, stp_mk_bv_uint64(tm, 8, 1))), STP_OK);
+  ASSERT_EQ(stp_solver_assert(s, stp_eq(tm, stp_select(tm, arr, zero), x)), STP_OK);
+  ASSERT_EQ(stp_solver_assert(s, stp_eq(tm, stp_apply(tm, g, x), x)), STP_OK);
+  ASSERT_EQ(stp_solver_check_sat(s, &res), STP_OK);
+  ASSERT_EQ(res.kind, STP_SAT);
+  stp_model m = stp_solver_model(s);
+  ASSERT_NE(m, nullptr);
+  stp_array_value av = stp_model_array_value(m, arr);
+  stp_fun_value fv = stp_model_fun_value(m, g);
+  ASSERT_NE(av, nullptr);
+  ASSERT_NE(fv, nullptr);
+
+  stp_solver u = stp_solver_new(tm, nullptr);
+  ASSERT_EQ(stp_solver_assert(u, stp_not(tm, a)), STP_OK);
+  ASSERT_EQ(stp_solver_check_sat_assuming(u, 1, &a, &res), STP_OK);
+  ASSERT_EQ(res.kind, STP_UNSAT);
+
+  // build each view, so that it is there to answer from
+  ASSERT_EQ(stp_model_num_symbols(m), 3u);
+  ASSERT_EQ(stp_solver_num_assertions(s), 3u);
+  ASSERT_EQ(stp_solver_num_unsat_assumptions(u), 1u);
+  ASSERT_EQ(stp_tm_error(tm), nullptr);
+
+  EXPECT_THROW(detail::engine_call(stp::api::capi::cm_of(tm)->impl, "EngineFailure",
+                                   [] { stp::FatalError("simulated engine failure"); }),
+               Error);
+
+  const auto refused = [&](const char* what, bool answered) {
+    EXPECT_FALSE(answered) << what;
+    const stp_error* e = stp_tm_error(tm);
+    ASSERT_NE(e, nullptr) << what;
+    EXPECT_EQ(e->code, STP_ERR_STATE) << what;
+    EXPECT_NE(std::string(e->message).find("simulated engine failure"), std::string::npos)
+        << what << ": " << e->message;
+    stp_tm_clear_error(tm);
+  };
+  char* text = nullptr;
+  refused("stp_model_copy", stp_model_copy(m) != nullptr);
+  refused("stp_model_num_symbols", stp_model_num_symbols(m) != 0);
+  refused("stp_model_symbol", stp_model_symbol(m, 0) != nullptr);
+  refused("stp_model_in_core", stp_model_in_core(m, x));
+  refused("stp_model_to_smt2", (text = stp_model_to_smt2(m)) != nullptr);
+  refused("stp_array_value_size", stp_array_value_size(av) != 0);
+  refused("stp_fun_value_arity", stp_fun_value_arity(fv) != 0);
+  refused("stp_solver_num_assertions", stp_solver_num_assertions(s) != 0);
+  refused("stp_solver_assertion", stp_solver_assertion(s, 0) != nullptr);
+  refused("stp_solver_num_unsat_assumptions", stp_solver_num_unsat_assumptions(u) != 0);
+  refused("stp_solver_unsat_assumption", stp_solver_unsat_assumption(u, 0) != nullptr);
+  refused("stp_solver_last_reason_message", (text = stp_solver_last_reason_message(s)) != nullptr);
+  stp_free(text);
+
+  // releasing is not refused
+  stp_fun_value_release(fv);
+  stp_array_value_release(av);
+  stp_model_release(m);
+  stp_solver_delete(u);
+  stp_solver_delete(s);
+  stp_tm_release_all(tm);
+  stp_tm_release(tm);
 }
 
 // Anything else the engine throws unwinds through it as a failure does, and

@@ -72,14 +72,25 @@ inline CStatistics* cstats(stp_statistics s) noexcept
   return reinterpret_cast<CStatistics*>(s);
 }
 
+// The manager's refusals (poisoned, inside a callback), made here because a
+// read the C layer answers itself -- a handle copy, a view built by an earlier
+// call, the failed state -- reaches no C++ method that would make them.
+template <class R, class H, class F>
+R alive_call(H* h, const char* fn, R fail_value, F&& f) noexcept
+{
+  return guarded<R>(h->cm, nullptr, fn, fail_value, [&] {
+    h->cm->impl->check_alive(fn);
+    return f(h);
+  });
+}
+
 // A read on a solver: the manager's record, no failed state involved.
 template <class R, class F>
 R solver_read(stp_solver s, const char* fn, R fail_value, F&& f) noexcept
 {
   if (!need(s, fn))
     return fail_value;
-  CSolver* cs = csolver(s);
-  return guarded<R>(cs->cm, nullptr, fn, fail_value, [&] { return f(cs); });
+  return alive_call<R>(csolver(s), fn, fail_value, f);
 }
 
 template <class F>
@@ -108,8 +119,7 @@ R model_call(stp_model m, const char* fn, R fail_value, F&& f) noexcept
 {
   if (!need(m, fn))
     return fail_value;
-  CModel* cmo = cmodel(m);
-  return guarded<R>(cmo->cm, nullptr, fn, fail_value, [&] { return f(cmo); });
+  return alive_call<R>(cmodel(m), fn, fail_value, f);
 }
 
 template <class F>
@@ -174,8 +184,7 @@ R array_call(stp_array_value v, const char* fn, R fail_value, F&& f) noexcept
 {
   if (!need(v, fn))
     return fail_value;
-  CArrayValue* av = carray(v);
-  return guarded<R>(av->cm, nullptr, fn, fail_value, [&] { return f(av); });
+  return alive_call<R>(carray(v), fn, fail_value, f);
 }
 
 template <class R, class F>
@@ -183,8 +192,7 @@ R fun_call(stp_fun_value v, const char* fn, R fail_value, F&& f) noexcept
 {
   if (!need(v, fn))
     return fail_value;
-  CFunValue* fv = cfun(v);
-  return guarded<R>(fv->cm, nullptr, fn, fail_value, [&] { return f(fv); });
+  return alive_call<R>(cfun(v), fn, fail_value, f);
 }
 
 template <class R, class F>
