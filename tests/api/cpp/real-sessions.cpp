@@ -242,5 +242,38 @@ TEST_P(RealSessions, ZeroConflictBudgetDoesNotOutliveCheck)
   EXPECT_TRUE(solver.check_sat({solver.parse_term("(= x 1)")}).is_sat());
 }
 
+// A Real comparison inside a bit-vector argument of a Boolean application is
+// first seen at the check, in the definition that names the argument once a
+// second application exists. It is a query STP cannot decide, not an engine failure: unknown,
+// with the solver and the manager as they were.
+TEST_P(RealSessions, RealComparisonInAFunctionArgumentIsUnknown)
+{
+  for (const char* incremental : {"off", "on"})
+  {
+    SCOPED_TRACE(incremental);
+    stp::Options o;
+    o.set("sat-backend", GetParam());
+    o.set("incremental", incremental);
+    stp::TermManager tm;
+    stp::Solver solver(tm, o);
+    solver.parse_smt2("(set-logic ALL)(declare-fun v () (_ BitVec 4))"
+                      "(declare-fun w () (_ BitVec 4))(declare-fun r () Real)"
+                      "(declare-fun p ((_ BitVec 4)) Bool)"
+                      "(assert (p (ite (> 3.0 r) #x4 v)))");
+    EXPECT_TRUE(solver.check_sat().is_sat());
+    solver.push();
+    solver.assert_formula(solver.parse_term("(p w)"));
+    const auto result = solver.check_sat();
+    EXPECT_TRUE(result.is_unknown()) << result;
+    EXPECT_EQ(stp::UnknownReason::INCOMPLETE, result.reason());
+    EXPECT_NE(result.reason_message().find("does not support this query"),
+              std::string::npos)
+        << result.reason_message();
+    solver.pop();
+    EXPECT_TRUE(solver.check_sat().is_sat());
+    EXPECT_EQ(tm.mk_bv_sort(16).bv_size(), 16u); // not poisoned
+  }
+}
+
 INSTANTIATE_TEST_SUITE_P(AvailableBackends, RealSessions,
                          ::testing::ValuesIn(stp::sat_backends()));
