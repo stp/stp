@@ -12,6 +12,7 @@
 
 #include "stp/Sat/SATSolver.h"
 #include <gtest/gtest.h>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -98,6 +99,66 @@ TEST(TheoryPropagatorExpectation, ObserveAfterASolve)
   ASSERT_TRUE(solver.connectTheoryPropagator(&theory, {a, b, c, atom}));
   ASSERT_TRUE(solver.solve(timeout));
   EXPECT_FALSE(timeout);
+  solver.disconnectTheoryPropagator();
+}
+
+// Factoring numbers the extension variables it introduces among STP's own,
+// so an atom created after it has run has an external index well above its
+// STP one. The map back was sized by a guess the extension variables could
+// outgrow; an atom past its end was observed but its assignment was never
+// passed on, and the theory accepted a model it had not been shown.
+TEST(TheoryPropagatorExpectation, ReportsAtomsNumberedAfterFactoring)
+{
+  struct Recording final : SATSolver::TheoryPropagator
+  {
+    std::set<uint32_t> assigned;
+    void notifyAssigned(const std::vector<SATSolver::Lit>& literals) override
+    {
+      for (SATSolver::Lit literal : literals)
+        assigned.insert(SATSolver::var(literal));
+    }
+    void notifyNewLevel() override {}
+    void notifyBacktrack(size_t) override {}
+    bool checkFoundModel() override { return true; }
+    bool takeClause(std::vector<SATSolver::Lit>&) override { return false; }
+    bool failed() const override { return false; }
+  };
+
+  Recording theory;
+  stp::Cadical solver;
+  if (!solver.enableBVA())
+    GTEST_SKIP() << "this CaDiCaL has no factor to enable";
+  solver.expectTheoryPropagator();
+
+  // Complete bipartite sets of binary clauses, the pattern factoring
+  // replaces by one extension variable each.
+  const unsigned blocks = 8, side = 8;
+  for (unsigned block = 0; block < blocks; block++)
+  {
+    std::vector<uint32_t> left, right;
+    for (unsigned i = 0; i < side; i++)
+      left.push_back(solver.newVar());
+    for (unsigned i = 0; i < side; i++)
+      right.push_back(solver.newVar());
+    for (uint32_t l : left)
+      for (uint32_t r : right)
+        addClause(solver,
+                  {SATSolver::mkLit(l, false), SATSolver::mkLit(r, false)});
+  }
+  // Preprocessing is where factoring runs; a search this easy ends first.
+  solver.simplifyOnly();
+  bool timeout = false;
+  ASSERT_TRUE(solver.solve(timeout));
+  ASSERT_FALSE(timeout);
+
+  const uint32_t first = solver.newVar(), second = solver.newVar();
+  addClause(solver,
+            {SATSolver::mkLit(first, false), SATSolver::mkLit(second, false)});
+  ASSERT_TRUE(solver.connectTheoryPropagator(&theory, {first, second}));
+  ASSERT_TRUE(solver.solve(timeout));
+  EXPECT_FALSE(timeout);
+  EXPECT_EQ(theory.assigned.count(first), 1u);
+  EXPECT_EQ(theory.assigned.count(second), 1u);
   solver.disconnectTheoryPropagator();
 }
 #endif
