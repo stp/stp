@@ -28,6 +28,7 @@ THE SOFTWARE.
 #include "stp/AST/ASTKind.h"
 #include "stp/AST/ArrayOps.h"
 #include "stp/AbsRefineCounterExample/ArrayTransformer.h"
+#include "stp/Extensionality/ExtensionalityContext.h"
 #include "stp/FloatBlaster/rounding_modes.h"
 #include "stp/Simplifier/Simplifier.h"
 #include <cassert>
@@ -5479,9 +5480,15 @@ ASTNode SimplifyingNodeFactory::CreateTerm(Kind kind, unsigned int width,
       // picks. Done when a branch is a constant array, whose read is its
       // default (the hashing factory folds it), so the result chooses
       // between a value and one read rather than doubling the reads.
+      //
+      // Not while the array-equality procedure owns the solve's reads: it
+      // recovers each equality's operand from the witness read over it, and
+      // a pass that rebuilds that read comes through here.
       else if (children[0].GetKind() == ITE &&
                (children[0][1].GetKind() == stp::CONST_ARRAY ||
-                children[0][2].GetKind() == stp::CONST_ARRAY))
+                children[0][2].GetKind() == stp::CONST_ARRAY) &&
+               !(bm.getExtensionalityIfAny() != NULL &&
+                 bm.getExtensionalityIfAny()->activeInSolve()))
       {
         result = NodeFactory::CreateTerm(
             ITE, width, children[0][0],
