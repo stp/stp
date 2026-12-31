@@ -912,6 +912,11 @@ ASTNode ExtensionalityContext::conjoinRecordConstraints(const ASTNode& root)
     pending.push_back(r.constructionLeft);
     pending.push_back(r.constructionRight);
   }
+  // A lowered application keeps its arguments beside the formula, not in
+  // it: a symbol that occurs only as an argument is reached from here.
+  if (const UFContext* uf = bm->getUFContextIfAny())
+    pending.insert(pending.end(), uf->getSolveScalars().begin(),
+                   uf->getSolveScalars().end());
   while (!pending.empty())
   {
     const ASTNode node = pending.back();
