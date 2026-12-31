@@ -844,14 +844,17 @@ bool Cadical::connectTheoryPropagator(
 
   if (factor_enabled)
   {
-    stp_of_ext.assign(ext_of_stp.size() + observed.size() + 1, 0);
+    // Factoring numbers its extension variables among STP's, so an external
+    // index exceeds its STP one by however many were made before it.
+    size_t maximum_external = 0;
     for (uint32_t var = 1; var <= next_variable && var < ext_of_stp.size();
          ++var)
-    {
-      const size_t external = static_cast<size_t>(ext_of_stp[var]);
-      if (external < stp_of_ext.size())
-        stp_of_ext[external] = var;
-    }
+      maximum_external =
+          std::max(maximum_external, static_cast<size_t>(ext_of_stp[var]));
+    stp_of_ext.assign(maximum_external + 1, 0);
+    for (uint32_t var = 1; var <= next_variable && var < ext_of_stp.size();
+         ++var)
+      stp_of_ext[static_cast<size_t>(ext_of_stp[var])] = var;
   }
 
   // Observing freezes the variable, so inprocessing will not eliminate an
