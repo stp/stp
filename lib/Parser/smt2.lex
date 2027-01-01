@@ -328,7 +328,7 @@ namespace stp
           {"fp.to_ubv", FP_TO_UBV_TOK},
           {"fp.to_sbv", FP_TO_SBV_TOK},
           {"fp.to_real", FP_TO_REAL_TOK},
-          {"fp.to_ieee_bv", FP_TO_IEEE_BV_TOK},
+          {"fp.to_canonical_ieee_bv", FP_TO_IEEE_BV_TOK},
           {"fp.abs", FP_ABS_TOK},
           {"fp.neg", FP_NEG_TOK},
           {"fp.add", FP_ADD_TOK},

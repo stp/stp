@@ -2965,7 +2965,7 @@ scope = "solver"
 engine = { field = "fp_native_pack" }
 category = "bitblast"
 follows = "bb.fp-native-all"   # when unset, takes the value given to bb.fp-native-all (main.cpp:1792-1795)
-help = "Bit-blast fp.to_ieee_bv natively over packed operands"
+help = "Bit-blast fp.to_canonical_ieee_bv natively over packed operands"
 
 [[option]]
 name = "bb.fp-native-round"

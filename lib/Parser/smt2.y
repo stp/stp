@@ -350,9 +350,8 @@
   // STP's lowering layer intentionally treats a float's packed
   // representation as bits, but that is an internal implementation detail.
   // At the SMT-LIB boundary a BV operator accepts only a BitVec-sorted
-  // term; no operator exposes a float's representation (fp.to_ieee_bv is
-  // not implemented -- and note it is underspecified for NaN, whose
-  // payload nothing else in the language can observe either).
+  // term; a float's representation is reached only through the explicit
+  // fp.to_canonical_ieee_bv.
   void checkBitVectorTerm(const ASTNode& n)
   {
     if (n.GetSourceSort().kind() != stp::SourceSort::Kind::BitVector)
@@ -1082,16 +1081,18 @@
     return nullptr;
   }
 
-  // (fp.to_ieee_bv f) -- STP's extension, the inverse of ((_ to_fp e s) bv):
-  // a float's packed bits (sign, exponent, significand) as a bitvector of
-  // width e + s; every NaN gives the canonical pattern.
+  // (fp.to_canonical_ieee_bv f) -- STP's extension, the inverse of
+  // ((_ to_fp e s) bv): a float's packed bits (sign, exponent, significand)
+  // as a bitvector of width e + s; every NaN gives the canonical pattern.
+  // Not spelled fp.to_ieee_bv: that name is in use elsewhere for an operator
+  // whose result on a NaN is left free.
   ASTNode* createFPToIEEEBV(ASTNode*& expr)
   {
     if (expr->GetSourceSort().kind() !=
         stp::SourceSort::Kind::FloatingPoint)
     {
       stp::releaseParserValue(expr);
-      fatal_yyerror("fp.to_ieee_bv takes a floating-point operand.");
+      fatal_yyerror("fp.to_canonical_ieee_bv takes a floating-point operand.");
       return nullptr;
     }
     ASTNode* n = stp::GlobalParserInterface->newNode(

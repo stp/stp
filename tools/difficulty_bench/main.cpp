@@ -367,7 +367,7 @@ void floatingPointSweep(const vector<std::pair<unsigned, unsigned>>& formats)
       measureFp(string(op.name) + " (+pack)", w, packed, packed);
     }
 
-    measureFp("fp.to_ieee_bv", w,
+    measureFp("fp.to_canonical_ieee_bv", w,
               mgr->CreateTerm(FP_TO_IEEE_BV, w, freshFp(eb, sb)),
               mgr->CreateTerm(FP_TO_IEEE_BV, w, freshFp(eb, sb)));
 

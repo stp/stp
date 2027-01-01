@@ -1447,7 +1447,7 @@ public:
   // The remaining operations, each with its own switch so its circuit can
   // be measured against SymFPU's on its own.
   bool fp_native_minmax = true;   // fp.min, fp.max
-  bool fp_native_pack = true;     // fp.to_ieee_bv
+  bool fp_native_pack = true;     // fp.to_canonical_ieee_bv
   bool fp_native_round = true;    // fp.roundToIntegral
   // fp.sqrt, on since the relation stopped being the pathological case it
   // was: two roots of one operand under two rounding modes once minted two

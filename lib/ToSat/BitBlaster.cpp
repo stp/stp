@@ -8400,7 +8400,7 @@ BitBlaster<BBNode, BBNodeManagerT>::BBfpCanonicalNaN(unsigned sb, unsigned eb)
   return s;
 }
 
-// Bit-blasted fp.to_ieee_bv. The result is the operand's packed bits with
+// Bit-blasted FP_TO_IEEE_BV. The result is the operand's packed bits with
 // every NaN collapsed to the canonical one, which is one mux: asPacked
 // deliberately preserves a symbolic float's payload, and this is the
 // quotient boundary where SMT-LIB's identification of all NaNs has to be

@@ -861,7 +861,7 @@ struct Generator
 // ---------------------------------------------------------------------------
 // Phase 3: the conversions. (_ to_fp e s) of bits, of a signed or unsigned
 // integer, and of a float in another format; fp.to_ubv/fp.to_sbv;
-// fp.to_ieee_bv. None of these has a term rule in the factory. The variable
+// FP_TO_IEEE_BV. None of these has a term rule in the factory. The variable
 // is a float x (format F) or a bit-vector b (width W, or the format's packed
 // width for the bits reinterpretation); the candidates are each conversion
 // alone, each under a classification predicate, a comparison with a special
@@ -1305,7 +1305,7 @@ struct ConvGen
                         return reformat(nf, widerSig(F), rm, x);
                       },
                       widerSig(F)});
-    inners.push_back({"((_ to_fp e s) (fp.to_ieee_bv x))", true, false,
+    inners.push_back({"((_ to_fp e s) (fp.to_canonical_ieee_bv x))", true, false,
                       [this, F](NodeFactory* nf, const ASTNode& x,
                                 const ASTNode&) {
                         return toFpBits(nf, F, toIeee(nf, x));
@@ -1425,13 +1425,13 @@ struct ConvGen
                                      toFpInt(nf, isgn, F, rm, var));
                        }});
     }
-    out.push_back({"(fp.to_ieee_bv x)", true, false, R_BV,
+    out.push_back({"(fp.to_canonical_ieee_bv x)", true, false, R_BV,
                    [this](NodeFactory* nf, const ASTNode& var, const ASTNode&,
                           const Cfg&, ASTNode& inner) {
                      inner = ASTNode();
                      return toIeee(nf, var);
                    }});
-    out.push_back({"(fp.to_ieee_bv ((_ to_fp e s) b))", false, false, R_BV,
+    out.push_back({"(fp.to_canonical_ieee_bv ((_ to_fp e s) b))", false, false, R_BV,
                    [this, F](NodeFactory* nf, const ASTNode& var,
                              const ASTNode&, const Cfg&, ASTNode& inner) {
                      inner = var;

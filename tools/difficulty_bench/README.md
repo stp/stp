@@ -42,7 +42,7 @@ The floating-point arithmetic is reported as the *marginal* cost of one more
 operation in a chain: the tool prints a depth-2 chain and the depth-1 chain
 under it, and the difference is what one operation costs. Measuring a lone
 operation instead would fold in packing its result, which belongs to
-`fp.to_ieee_bv`.
+`fp.to_canonical_ieee_bv`.
 
 ## Building and running
 

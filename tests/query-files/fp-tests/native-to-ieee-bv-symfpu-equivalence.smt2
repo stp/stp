@@ -1,4 +1,4 @@
-; fp.to_ieee_bv has no SMT-LIB surface syntax in STP; FpTotalise builds it
+; FpTotalise builds fp.to_canonical_ieee_bv
 ; internally, and min/max is one of the places it does -- the selector that
 ; decides min(+0,-0) reads both operands' canonical sign bits through it.
 ; This is the same min/max miter with the native packing circuit on as well,

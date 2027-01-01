@@ -18,7 +18,7 @@
 ; CHECK: ^sat$
 (check-sat)
 ; CHECK: #x3F800000
-(get-value ((fp.to_ieee_bv (select a #x02))))
+(get-value ((fp.to_canonical_ieee_bv (select a #x02))))
 (push 1)
 (assert (not (fp.eq (select a #x02) ((_ to_fp 8 24) #x3f800000))))
 ; CHECK: ^unsat$
@@ -30,7 +30,7 @@
 ; CHECK: ^sat$
 (check-sat)
 ; CHECK: #x40000000
-(get-value ((fp.to_ieee_bv (select a #x02))))
+(get-value ((fp.to_canonical_ieee_bv (select a #x02))))
 (pop 1)
 ; CHECK: ^sat$
 (check-sat)

@@ -598,7 +598,7 @@ TEST_F(Values, fp_from_bits_canonicalises_nan)
   const Term sym = tm.mk_fp(tm.declare("sg", tm.mk_bv_sort(1)), tm.mk_bv(8, 127), tm.mk_bv(23, 0));
   EXPECT_FALSE(sym.is_value());
   EXPECT_TRUE(sym.sort() == f32);
-  // fp.to_ieee_bv is the inverse for every value, NaN canonical
+  // fp.to_canonical_ieee_bv is the inverse for every value, NaN canonical
   EXPECT_EQ(fp_to_ieee_bv(one).to_uint64(), 0x3f800000u);
   EXPECT_EQ(fp_to_ieee_bv(nan).to_uint64(), 0x7fc00000u);
   EXPECT_TRUE(to_fp_from_bits(f32, fp_to_ieee_bv(one)).same_as(one));

@@ -503,7 +503,7 @@ TEST(FpConstantFold, nan_payloads_intern_canonically)
                f.mgr.CreateBVConst(32, bits)});
   };
   // Two different NaN payloads (and signs) intern to the one canonical NaN,
-  // matching what every FP-observable path (unpack, fp.to_ieee_bv) already
+  // matching what every FP-observable path (unpack, FP_TO_IEEE_BV) already
   // does with payloads.
   const ASTNode a = reinterpret(0x7F800001u);
   const ASTNode b = reinterpret(0xFFC12345u);
