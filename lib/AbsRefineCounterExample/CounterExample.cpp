@@ -145,6 +145,27 @@ private:
   unsigned int* depth = NULL;
 };
 
+// What lies under a Real term is never lowered, so evaluating it starts
+// from the source language again.
+class ScopedFpSourceEvaluation final
+{
+public:
+  explicit ScopedFpSourceEvaluation(unsigned int& depth_)
+      : depth(depth_), saved(depth_)
+  {
+    depth = 0;
+  }
+
+  ScopedFpSourceEvaluation(const ScopedFpSourceEvaluation&) = delete;
+  ScopedFpSourceEvaluation& operator=(const ScopedFpSourceEvaluation&) = delete;
+
+  ~ScopedFpSourceEvaluation() { depth = saved; }
+
+private:
+  unsigned int& depth;
+  const unsigned int saved;
+};
+
 FpEncodingContext&
 AbsRefine_CounterExample::requireFpEncodingContext() const
 {
@@ -808,7 +829,13 @@ class AbsRefine_CounterExample::EvaluationDriver
               "Real ite condition did not evaluate to a Boolean constant");
         };
         bool decided = false;
-        if (bm->EvaluateRealPredicate(form, decided, condition_oracle))
+        bool evaluated = false;
+        {
+          ScopedFpSourceEvaluation source(fpEncodedEvaluationDepth);
+          evaluated =
+              bm->EvaluateRealPredicate(form, decided, condition_oracle);
+        }
+        if (evaluated)
           return finish(decided ? ASTTrue : ASTFalse);
         FatalError(" ComputeFormulaUsingModel: "
                    "the exact Real model does not decide this predicate",
@@ -1184,7 +1211,12 @@ class AbsRefine_CounterExample::EvaluationDriver
         return StepResult::Finished;
       }
       ASTNode value;
-      if (bm->RealModelValueNode(term, value))
+      bool valued = false;
+      {
+        ScopedFpSourceEvaluation source(fpEncodedEvaluationDepth);
+        valued = bm->RealModelValueNode(term, value);
+      }
+      if (valued)
       {
         result = value;
         return StepResult::Finished;
