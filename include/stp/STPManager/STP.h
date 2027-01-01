@@ -229,6 +229,16 @@ public:
   DLL_PUBLIC SOLVER_RETURN_TYPE TopLevelSTP(const ASTNode& inputasserts,
                                             const ASTNode& query);
 
+  // For a reader of the current model about to evaluate a Real term: with
+  // no Real symbol declared no Real solve ran, and nothing else installs
+  // the model that evaluates constants and terms over the counterexample.
+  // Call only while the counterexample is the current model.
+  DLL_PUBLIC void provideRealModelForReader();
+
+  // False, and nothing installed, when a Real model or a Real symbol exists.
+  bool installSymbolFreeRealModel();
+  void lendCounterexampleToRealModel();
+
   // calls sizeReducing and the bitblasting simplification.
   ASTNode callSizeReducing(ASTNode simplified_solved_InputToSAT,
                            BVSolver* bvSolver, PropagateEqualities* pe, NodeDomainAnalysis* domain);
