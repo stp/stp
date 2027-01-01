@@ -376,6 +376,15 @@ bool containsWideArithmetic(const ASTNode& root, unsigned width)
   return found;
 }
 
+bool observesRealArgument(const LoweredApplicationView& view)
+{
+  for (const LoweredApplicationRecord& record : view.applications)
+    for (const ASTNode& actual : record.loweredActuals)
+      if (actual.GetSourceSort().kind() == SourceSort::Kind::Real)
+        return true;
+  return false;
+}
+
 } // namespace
 
 SOLVER_RETURN_TYPE STP::topLevelSTPOnce(const ASTNode& inputasserts,
@@ -694,6 +703,15 @@ SOLVER_RETURN_TYPE STP::topLevelSTPOnce(const ASTNode& inputasserts,
     // As for the reroute: the next round is a new solve.
     arrayTransformer->ClearAllTables();
   }
+  // A Real argument that is a constant, or that no definition names, is not
+  // in the solved formula, so no Real solve ran to commit a model. Such an
+  // argument is a term over constants and the counterexample, which a model
+  // of no symbols evaluates; the model printer and get-value read it there.
+  // Only with no Real symbol declared: this model must not give one a value.
+  if (result == SOLVER_INVALID && !bm->HasRealModel() &&
+      bm->AllRealSymbols().empty() && observesRealArgument(*batchUFView))
+    bm->InstallRealModel(new lra::RealModel(
+        lra::Frontend(*bm).numberLimits(), {}, ASTVec()));
   // Install both parts of the combined interpretation before indexing UF
   // observations: an argument can be scalar-valued, or a Real ite whose
   // condition needs the counterexample. The counterexample outlives this
