@@ -672,6 +672,10 @@ SOLVER_RETURN_TYPE STP::topLevelSTPOnce(const ASTNode& inputasserts,
         std::cerr << "LRA: float tier rerouted; re-solving on the exact driver"
                   << std::endl;
       newS.reset(get_new_sat_solver());
+      // The abandoned solve's read rows already carry index anchors, and the
+      // transform binds an anchor only when it mints one: kept, the re-solve
+      // would read through anchors its own formula never ties to an index.
+      arrayTransformer->ClearAllTables();
       result = solve_by_sat_solver(newS.get(), roundInput(),
                                    arrayEqualityRewrites, deadline);
       newS.reset();
@@ -687,6 +691,8 @@ SOLVER_RETURN_TYPE STP::topLevelSTPOnce(const ASTNode& inputasserts,
     if (fresh.empty())
       break;
     ++restarts;
+    // As for the reroute: the next round is a new solve.
+    arrayTransformer->ClearAllTables();
   }
   // Install both parts of the combined interpretation before indexing UF
   // observations: an argument can be scalar-valued, or a Real ite whose
