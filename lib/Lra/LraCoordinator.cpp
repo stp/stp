@@ -648,32 +648,61 @@ private:
     return z;
   }
 
-  // z <-> (every bit of a equals the same bit of b), for two scalars whose
-  // bits the first encoding gave variables to.
+  // z <-> (every bit of a equals the same bit of b). Each side is a scalar
+  // whose bits the first encoding gave variables to, or a bit-vector
+  // constant: an uninterpreted function's actual may be either.
   SATSolver::Lit bitEquality(const ASTNode& a, const ASTNode& b)
   {
+    if (a.GetKind() == BVCONST && b.GetKind() == SYMBOL)
+      return bitEquality(b, a);
     const auto left = map_.find(a);
-    const auto right = map_.find(b);
-    if (a.GetKind() != SYMBOL || b.GetKind() != SYMBOL ||
-        left == map_.end() || right == map_.end() ||
-        left->second.size() != right->second.size() || left->second.empty())
+    if (a.GetKind() != SYMBOL || left == map_.end() || left->second.empty())
     {
       ok_ = false;
       return SATSolver::mkLit(0, false);
     }
+    const std::vector<unsigned>& x = left->second;
+    const auto variable = [&](unsigned v) {
+      return v != ~static_cast<unsigned>(0) && solver_.validVariable(v);
+    };
     std::vector<SATSolver::Lit> bits;
-    for (size_t i = 0; i < left->second.size(); ++i)
+    if (b.GetKind() == BVCONST)
     {
-      const unsigned x = left->second[i];
-      const unsigned y = right->second[i];
-      if (x == ~static_cast<unsigned>(0) || y == ~static_cast<unsigned>(0) ||
-          !solver_.validVariable(x) || !solver_.validVariable(y))
+      if (b.GetValueWidth() != x.size())
       {
         ok_ = false;
         return SATSolver::mkLit(0, false);
       }
-      bits.push_back(neg(exclusive(SATSolver::mkLit(x, false),
-                                   SATSolver::mkLit(y, false))));
+      for (size_t i = 0; i < x.size(); ++i)
+      {
+        if (!variable(x[i]))
+        {
+          ok_ = false;
+          return SATSolver::mkLit(0, false);
+        }
+        const bool set = CONSTANTBV::BitVector_bit_test(b.GetBVConst(),
+                                       static_cast<unsigned>(i));
+        bits.push_back(SATSolver::mkLit(x[i], !set));
+      }
+      return gate(true, bits);
+    }
+    const auto right = map_.find(b);
+    if (b.GetKind() != SYMBOL || right == map_.end() ||
+        right->second.size() != x.size())
+    {
+      ok_ = false;
+      return SATSolver::mkLit(0, false);
+    }
+    const std::vector<unsigned>& y = right->second;
+    for (size_t i = 0; i < x.size(); ++i)
+    {
+      if (!variable(x[i]) || !variable(y[i]))
+      {
+        ok_ = false;
+        return SATSolver::mkLit(0, false);
+      }
+      bits.push_back(neg(exclusive(SATSolver::mkLit(x[i], false),
+                                   SATSolver::mkLit(y[i], false))));
     }
     return gate(true, bits);
   }
