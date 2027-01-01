@@ -1,6 +1,7 @@
 ; A floating-point operation is encoded one way: natively, or by SymFPU,
 ; never both. The lowering keeps an operation for its native circuit when a
-; native consumer reaches it -- here fp.to_ieee_bv, which wraps every float
+; native consumer reaches it -- here fp.to_canonical_ieee_bv, which wraps every
+; float
 ; array index -- and builds it in SymFPU for any other consumer, such as a
 ; stored value. A term that both reach was encoded twice: two circuits for
 ; one value, with nothing tying them together. In a Murxla query 13 Float32

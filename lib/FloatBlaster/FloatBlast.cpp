@@ -193,7 +193,7 @@ private:
            consumeNativeFpEnvelope(remaining, 16);
   }
 
-  // fp.min, fp.max and fp.to_ieee_bv read packed fields and mux; they form
+  // fp.min, fp.max and FP_TO_IEEE_BV read packed fields and mux; they form
   // no exponent bounds at all, so they need only a well-formed format.
   static bool nativeFpFieldFormatIsSafe(const SourceSort& sort)
   {
@@ -316,7 +316,7 @@ private:
   // An operation is encoded one way only. The native arms of resolveLeaf
   // take an operation a native consumer reaches, and asUnpacked builds the
   // same operation in SymFPU for any other consumer, so a term both reach
-  // -- an array index wraps it in fp.to_ieee_bv, a stored value is packed
+  // -- an array index wraps it in FP_TO_IEEE_BV, a stored value is packed
   // -- used to get two circuits for one value, with nothing tying them
   // together. In a Murxla query, 13 Float32 fp.rem terms encoded both ways
   // added 1.6M clauses, and a refutation SymFPU alone finishes in half a
@@ -418,7 +418,7 @@ private:
 
   // The packed bits of an operation whose native circuit a consumer has
   // kept, for a SymFPU consumer to read instead of building the operation a
-  // second time. fp.to_ieee_bv over the survivor is what asPacked has
+  // second time. fp.to_canonical_ieee_bv over the survivor is what asPacked has
   // always produced for an operation -- its canonical bits, every NaN the
   // one SymFPU encodes -- and the shape the bit-blaster already takes for
   // an array index. A survivor still pending for an enclosing consumer is

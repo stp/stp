@@ -547,7 +547,7 @@ ASTNode STPMgr::CreateFPConst(const stp::ASTNode& bvconst,
 
   // Every NaN pattern interns as the one canonical quiet NaN. SMT-LIB's
   // FloatingPoint sort has a single NaN, and no operation can recover a
-  // payload (fp.to_ieee_bv canonicalises; symfpu carries none) -- but the
+  // payload (FP_TO_IEEE_BV canonicalises; symfpu carries none) -- but the
   // node-creation-time simplifiers do compare constants by identity and by
   // bit pattern (chaseRead's "definately different" skip, CreateSimpleEQ's
   // constant case), and they run before any pass could quotient NaN. Two

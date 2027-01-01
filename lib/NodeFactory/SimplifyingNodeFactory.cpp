@@ -5619,7 +5619,7 @@ ASTNode SimplifyingNodeFactory::CreateTerm(Kind kind, unsigned int width,
     // The round trips. A conversion into the operand's own format is the
     // identity under every mode; converting back from an exact widening
     // recovers the operand; and reinterpreting a float's own bits is the
-    // float (fp.to_ieee_bv collapses the NaN payload, which SMT-LIB's single
+    // float (FP_TO_IEEE_BV collapses the NaN payload, which SMT-LIB's single
     // NaN cannot tell apart).
     case stp::FP_TOFP:
       if (children.size() == 4 &&

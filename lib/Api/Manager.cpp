@@ -802,7 +802,7 @@ bool predefined_symbol(const std::string& name)
       "fp", "fp.abs", "fp.neg", "fp.add", "fp.sub", "fp.mul", "fp.div", "fp.fma", "fp.sqrt",
       "fp.rem", "fp.roundToIntegral", "fp.min", "fp.max", "fp.leq", "fp.lt", "fp.geq", "fp.gt",
       "fp.eq", "fp.isNormal", "fp.isSubnormal", "fp.isZero", "fp.isInfinite", "fp.isNaN",
-      "fp.isNegative", "fp.isPositive", "fp.to_ubv", "fp.to_sbv", "fp.to_real", "fp.to_ieee_bv",
+      "fp.isNegative", "fp.isPositive", "fp.to_ubv", "fp.to_sbv", "fp.to_real", "fp.to_canonical_ieee_bv",
       "to_fp", "to_fp_unsigned", "NaN", "+oo", "-oo", "+zero", "-zero",
       "RNE", "RNA", "RTP", "RTN", "RTZ", "roundNearestTiesToEven", "roundNearestTiesToAway",
       "roundTowardPositive", "roundTowardNegative", "roundTowardZero",

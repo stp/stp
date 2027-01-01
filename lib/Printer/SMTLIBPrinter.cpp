@@ -376,7 +376,7 @@ void SMTLIB_Print1(ostream& os, const ASTNode n, int indentation, bool letize)
       // STP's extension spelling (kinds.toml), which its SMT-LIB 2 reader
       // takes back; the API builds these, and a printer must not abort on
       // a term.
-      os << "(fp.to_ieee_bv ";
+      os << "(fp.to_canonical_ieee_bv ";
       SMTLIB_Print1(os, c[0], 0, letize);
       os << ")";
       break;

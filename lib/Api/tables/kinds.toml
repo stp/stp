@@ -1019,7 +1019,7 @@ engine = "STPMgr::CreateFpToReal: a float value folds to its exact Real value; N
 [[kind]]
 name = "FP_TO_IEEE_BV"
 id = 92
-smtlib = "fp.to_ieee_bv"
+smtlib = "fp.to_canonical_ieee_bv"
 c = "fp_to_ieee_bv"
 py = "fpToIEEEBV"
 arity = "1"

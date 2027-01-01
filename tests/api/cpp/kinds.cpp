@@ -370,7 +370,7 @@ TEST_F(Kinds, floating_point_conversions)
   EXPECT_TRUE(fp_to_sbv(8, RoundingMode::RTZ, fx).child(0).same_as(tm.mk_rm(RoundingMode::RTZ)));
   view(both(fp_to_ieee_bv(fx), Kind::FP_TO_IEEE_BV, {fx}), Kind::FP_TO_IEEE_BV, 1, {}, bv32);
   EXPECT_EQ(fp_to_ieee_bv(dx).sort().bv_size(), 64u);
-  EXPECT_EQ(fp_to_ieee_bv(fx).str(), "(fp.to_ieee_bv fx)");
+  EXPECT_EQ(fp_to_ieee_bv(fx).str(), "(fp.to_canonical_ieee_bv fx)");
   // a symbolic float converts to a Real term that shows as the conversion;
   // a float value converts exactly, whatever the simplify setting
   view(both(fp_to_real(fx), Kind::FP_TO_REAL, {fx}), Kind::FP_TO_REAL, 1, {}, R);

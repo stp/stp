@@ -286,9 +286,15 @@ Remaining limits and extensions
   production option is an error. Unsupported optional settings such as
   ``:reproducible-resource-limit`` also report ``unsupported``.
 * Constant arrays, spelled ``((as const (Array I E)) value)``, are an
-  extension used in array model output. ``fp.to_ieee_bv`` and some logic
-  combinations are also extensions. Model text containing these forms
+  extension used in array model output. ``fp.to_canonical_ieee_bv`` and some
+  logic combinations are also extensions. Model text containing these forms
   needs a reader that supports them.
+* ``(fp.to_canonical_ieee_bv f)`` is a float's packed bits as a bit-vector
+  of width ``eb + sb``, the inverse of the one-argument ``to_fp``. It is
+  total: every NaN gives the quiet pattern with sign 0, exponent all ones
+  and only the top significand bit set. The name ``fp.to_ieee_bv`` is not
+  accepted, because other solvers use it for an operator whose value on a
+  NaN is unconstrained.
 * Some older permissive syntax remains accepted, including extra
   parentheses in term positions. ``get-value`` echoes each queried term as
   the script spelled it, with runs of whitespace inside the term reduced to
