@@ -314,7 +314,9 @@ ASTNode FpTotalise::visit(const ASTNode& n)
 {
   PrimeAudit::Running running(memoAudit, n);
 
-  if (n.GetChildren().empty())
+  // A Real term is opaque: the Real model values it by the nodes the solve
+  // saw, and it has no widths to rebuild it with.
+  if (n.GetChildren().empty() || n.isRealTerm())
     return n;
 
   const ASTNodeMap::const_iterator persistent = persistent_cache.find(n);
@@ -327,7 +329,7 @@ ASTNode FpTotalise::visit(const ASTNode& n)
   // Nothing below `m` needs filling: it is answered already, or it has no
   // children to be answered from.
   auto settled = [this](const ASTNode& m) {
-    return m.GetChildren().empty() ||
+    return m.GetChildren().empty() || m.isRealTerm() ||
            persistent_cache.count(m) != 0 ||
            traversal_cache.count(m) != 0;
   };
@@ -370,7 +372,7 @@ ASTNode FpTotalise::visit(const ASTNode& n)
 // below arranges, and what its own calls on those children then find.
 ASTNode FpTotalise::totalise(const ASTNode& n, const bool knownMissing)
 {
-  if (n.GetChildren().empty())
+  if (n.GetChildren().empty() || n.isRealTerm())
     return n;
 
   // visit's classifier already checked both caches for primed nodes. Neither

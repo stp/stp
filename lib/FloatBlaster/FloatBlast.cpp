@@ -884,6 +884,11 @@ private:
     if (n.GetKind() == UF_APPLY)
       return n;
 
+    // A Real term is opaque too. The Real model values it by the nodes the
+    // solve saw, and it has no widths to rebuild it with.
+    if (n.isRealTerm())
+      return n;
+
     if (n.GetSourceSort().kind() == SourceSort::Kind::FloatingPoint)
       return asPacked(n);
 
