@@ -910,10 +910,9 @@ INSTANTIATE_TEST_SUITE_P(Simplify, KindValues, ::testing::Bool(),
 // A 1-bit ite over a Real equality builds under either simplify setting: the
 // simplifying factory's rewrite of a 1-bit ite over a 1-bit equality asked a
 // Real operand for its width, which poisoned the manager (INTERNAL) at
-// construction. Solving it is the engine's to decide: a Real comparison the
-// simplifier brings up to the Boolean level is solved, and one left under a
-// bit-vector term is refused at assertion (UNSUPPORTED), the manager as it
-// was.
+// construction. It is solved under either setting as well: a Real comparison
+// is an atom whether the simplifier brings it up to the Boolean level or
+// leaves it under a bit-vector term.
 TEST(KindsSolved, one_bit_ite_over_a_real_equality)
 {
   for (bool simplify : {true, false})
@@ -931,17 +930,13 @@ TEST(KindsSolved, one_bit_ite_over_a_real_equality)
     EXPECT_TRUE(chosen.sort() == tm.mk_bv_sort(1));
     EXPECT_TRUE(bit.sort() == tm.mk_bv_sort(1));
     Solver s(tm);
-    API_EXPECT_ERROR(ErrorCode::UNSUPPORTED, s.add(chosen == tm.mk_bv(1, 0)));
-    if (simplify)
-    {
-      s.add(flag == tm.mk_bv(1, 1)); // (= r 1)
-      ASSERT_TRUE(s.check_sat().is_sat());
-      EXPECT_EQ(s.model().real_value(r).str(), "1");
-    }
-    else
-      API_EXPECT_ERROR(ErrorCode::UNSUPPORTED, s.add(flag == tm.mk_bv(1, 1)));
+    s.add(chosen == tm.mk_bv(1, 0));
+    s.add(flag == tm.mk_bv(1, 1)); // (= r 1)
+    ASSERT_TRUE(s.check_sat().is_sat()) << simplify;
+    EXPECT_EQ(s.model().real_value(r).str(), "1");
+    EXPECT_EQ(s.model().uint64_value(b), 0u) << simplify;
     s.add(real_lt(one, r));
-    EXPECT_EQ(s.check_sat().is_unsat(), simplify) << simplify;
+    EXPECT_TRUE(s.check_sat().is_unsat()) << simplify;
   }
 }
 

@@ -182,6 +182,11 @@ public:
   std::uint64_t registryGeneration() const noexcept;
 
   static bool containsRealSyntax(const ASTNode& formula);
+
+  // Whether every piece of Real syntax is reached through formulas and Real
+  // terms alone. False when a term of another sort holds some: the
+  // condition of a bit-vector if-then-else, say.
+  static bool realSyntaxOnlyUnderFormulas(const ASTNode& formula);
   static void validateCanonical(const LinearPolynomial& polynomial);
 
 private:

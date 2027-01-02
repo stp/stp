@@ -1691,19 +1691,82 @@ bool LraCoordinator::evaluateSubmittedFormula(
   std::unordered_map<ASTNode, bool, ASTNode::ASTNodeHasher,
                      ASTNode::ASTNodeEqual>
       value;
+  auto groundValue = [&](const ASTNode& node) -> bool {
+    const ASTNode result = counterexample.ComputeFormulaUsingModel(node);
+    if (result == manager_.ASTTrue)
+      return true;
+    if (result == manager_.ASTFalse)
+      return false;
+    throw std::runtime_error(
+        "non-Real submitted formula did not evaluate to Boolean constant");
+  };
+  // A term that is neither Boolean nor Real, with each formula over Reals
+  // inside it replaced by the value this model gives that formula. What is
+  // left is the counterexample's to evaluate.
+  ASTNodeMap ground_terms;
+  auto groundTerm = [&](const ASTNode& root) -> ASTNode {
+    struct TermFrame
+    {
+      ASTNode node;
+      std::size_t next = 0;
+      ASTVec children = {};
+    };
+    auto settled = [&](const ASTNode& node) -> std::optional<ASTNode> {
+      if (!has_real[node])
+        return node;
+      const auto memo = ground_terms.find(node);
+      if (memo != ground_terms.end())
+        return memo->second;
+      const SourceSort::Kind sort = node.GetSourceSort().kind();
+      if (sort == SourceSort::Kind::Bool)
+      {
+        const ASTNode decided =
+            evaluateSubmittedFormula(node, model, counterexample)
+                ? manager_.ASTTrue
+                : manager_.ASTFalse;
+        ground_terms.emplace(node, decided);
+        return decided;
+      }
+      if (sort == SourceSort::Kind::Real || node.isRealTerm())
+        throw std::runtime_error(
+            "unsupported Real syntax reached original-formula evaluation");
+      return std::nullopt;
+    };
+    if (std::optional<ASTNode> done = settled(root))
+      return *done;
+    std::vector<TermFrame> terms;
+    terms.push_back(TermFrame{root});
+    ASTNode result;
+    while (!terms.empty())
+    {
+      TermFrame& frame = terms.back();
+      if (frame.next < frame.node.Degree())
+      {
+        const ASTNode child = frame.node[frame.next++];
+        if (std::optional<ASTNode> done = settled(child))
+          frame.children.push_back(*done);
+        else
+          terms.push_back(TermFrame{child});
+        continue;
+      }
+      const ASTNode built =
+          rebuildNodeWithChildren(&manager_, frame.node, frame.children);
+      ground_terms.emplace(frame.node, built);
+      terms.pop_back();
+      if (terms.empty())
+      {
+        result = built;
+        break;
+      }
+      terms.back().children.push_back(built);
+    }
+    return result;
+  };
   auto leaf = [&](const ASTNode& node) -> std::optional<bool> {
     if (isRealComparison(node))
       return model.predicateValue(node);
     if (!has_real[node])
-    {
-      const ASTNode result = counterexample.ComputeFormulaUsingModel(node);
-      if (result == manager_.ASTTrue)
-        return true;
-      if (result == manager_.ASTFalse)
-        return false;
-      throw std::runtime_error(
-          "non-Real submitted formula did not evaluate to Boolean constant");
-    }
+      return groundValue(node);
     switch (node.GetKind())
     {
       case TRUE: return true;
@@ -1719,8 +1782,12 @@ bool LraCoordinator::evaluateSubmittedFormula(
         break;
       default: break;
     }
-    throw std::runtime_error(
-        "unsupported Real syntax reached original-formula evaluation");
+    // An atom over terms that hold formulas over Reals.
+    ASTVec operands;
+    operands.reserve(node.Degree());
+    for (const ASTNode& operand : node.GetChildren())
+      operands.push_back(groundTerm(operand));
+    return groundValue(rebuildNodeWithChildren(&manager_, node, operands));
   };
 
   struct Frame
@@ -1961,7 +2028,7 @@ CommitOutcome LraCoordinator::verifyAndCommit(
      * the STP object. */
     STPMgr* const manager = &manager_;
     AbsRefine_CounterExample* const oracle_counterexample = &counterexample;
-    candidate->setConditionOracle(
+    const auto lasting_oracle =
         [manager, oracle_counterexample](const ASTNode& condition) {
           const ASTNode value =
               evaluateAgainstCounterexample(*oracle_counterexample, condition);
@@ -1971,6 +2038,18 @@ CommitOutcome LraCoordinator::verifyAndCommit(
             return false;
           throw std::runtime_error(
               "Real ite condition did not evaluate to a Boolean constant");
+        };
+    // A condition that compares terms holding Real comparisons needs a Real
+    // model, and until the commit the candidate is the only one. This
+    // oracle captures `this`, so it serves the checks below and no longer.
+    const RealModel* const checked = candidate.get();
+    candidate->setConditionOracle(
+        [this, checked, oracle_counterexample,
+         lasting_oracle](const ASTNode& condition) {
+          if (Frontend::containsRealSyntax(condition))
+            return evaluateSubmittedFormula(condition, *checked,
+                                            *oracle_counterexample);
+          return lasting_oracle(condition);
         });
     if (!validateSourcePredicates(*candidate) ||
         !evaluateSubmittedFormula(submitted_formula_, *candidate,
@@ -1979,6 +2058,7 @@ CommitOutcome LraCoordinator::verifyAndCommit(
          !checkAgainstOriginal(*candidate, counterexample)))
       throw std::runtime_error(
           "original submitted formula rejects the combined exact model");
+    candidate->setConditionOracle(lasting_oracle);
     addElapsed(metrics_.formula_evaluation_nanoseconds, evaluation_start);
 
     const auto publication_start = std::chrono::steady_clock::now();

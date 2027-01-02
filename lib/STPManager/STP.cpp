@@ -1055,8 +1055,14 @@ STP::TopLevelSTPAux(SATSolver& NewSolver, const ASTNode& original_input,
           bm->UserFlags.lra_presolve_propagate ||
           bm->UserFlags.lra_presolve_unconstrained ||
           bm->UserFlags.lra_presolve_monotone)
-        lra_input = lra::presolveForSolve(*bm, lra_input, &NewSolver,
-                                          reconstruction_ptr, highs_enabled);
+      {
+        // Presolve rewrites formulas and Real terms only. A comparison in
+        // the condition of a bit-vector if-then-else would keep what it
+        // substituted away everywhere else.
+        if (lra::Frontend::realSyntaxOnlyUnderFormulas(lra_input))
+          lra_input = lra::presolveForSolve(*bm, lra_input, &NewSolver,
+                                            reconstruction_ptr, highs_enabled);
+      }
       if (NewSolver.timeLimitExpired())
       {
         bm->soft_timeout_expired = true;

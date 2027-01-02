@@ -170,9 +170,13 @@ ASTNode rewriteAliases(STPMgr& manager, const ASTNode& node,
       open(child);
       continue;
     }
-    const ASTNode built =
-        frame.changed ? manager.CreateNode(frame.node.GetKind(), frame.children)
-                      : frame.node;
+    // An atom can stand inside a term, which has widths to keep.
+    ASTNode built = frame.node;
+    if (frame.changed)
+      built = frame.node.GetType() == BOOLEAN_TYPE
+                  ? manager.CreateNode(frame.node.GetKind(), frame.children)
+                  : rebuildNodeWithChildren(&manager, frame.node,
+                                            frame.children);
     const ASTNode finished = frame.node;
     cache.emplace(finished, built);
     stack.pop_back();
