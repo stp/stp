@@ -56,6 +56,7 @@
 #include "stp/Parser/LetMgr.h"
 #include "stp/Parser/parser.h"
 #include "stp/Parser/ParserUnwind.h"
+#include "stp/Util/LogicName.h"
 #include "stp/FloatBlaster/FloatBlaster.h"
 #include "stp/FloatBlaster/rounding_modes.h"
 #include "stp/FloatBlaster/DecimalLiteral.h"
@@ -238,69 +239,6 @@
            "be an index, a width or a count; only a real literal may be this "
            "large";
     return o.str();
-  }
-
-  // SMT-LIB spells a logic as an optional HO_ and QF_ prefix followed by the
-  // theory abbreviations it combines, written in a fixed order, and closed by
-  // at most one arithmetic fragment. Recognising that shape -- rather than
-  // carrying the standard's catalogue of names, which gains a division at a
-  // time -- separates the two mistakes a set-logic can make: naming a logic
-  // STP does not decide, and naming something that is not a logic at all.
-  // Both are refused, so an imprecise call here costs a word in a diagnostic
-  // and nothing else.
-  static bool consumeLogicPart(const std::string& name, size_t& at,
-                               const char* part)
-  {
-    const size_t length = strlen(part);
-    if (name.compare(at, length, part) != 0)
-      return false;
-    at += length;
-    return true;
-  }
-
-  static bool isSMTLIBLogicName(const std::string& name)
-  {
-    size_t at = 0;
-    consumeLogicPart(name, at, "HO_");
-    consumeLogicPart(name, at, "QF_");
-    const size_t afterPrefixes = at;
-
-    if (consumeLogicPart(name, at, "ALL"))
-      return at == name.size();
-
-    // AX first: the array logic with extensionality is a name in its own
-    // right, not arrays followed by a theory called X.
-    if (!consumeLogicPart(name, at, "AX"))
-      consumeLogicPart(name, at, "A");
-    consumeLogicPart(name, at, "UF");
-    consumeLogicPart(name, at, "BV");
-    consumeLogicPart(name, at, "FP");
-    consumeLogicPart(name, at, "DT");
-    consumeLogicPart(name, at, "FF");
-    consumeLogicPart(name, at, "S");
-
-    // Longest match first: the mixed fragments begin with the same letters as
-    // the single-sort ones they combine.
-    static const char* const arithmetics[] = {"LIRA", "NIRA", "LIA", "LRA",
-                                              "NIA",  "NRA",  "IDL", "RDL"};
-    for (const char* fragment : arithmetics)
-      if (consumeLogicPart(name, at, fragment))
-        break;
-
-    // A logic is the prefixes plus at least one theory, with nothing left
-    // over: "QF_" alone names nothing, and "QF_BVX" is not "QF_BV".
-    return at > afterPrefixes && at == name.size();
-  }
-
-  // How the set-logic test below reads out loud; a name added there belongs
-  // here too. The UF+FP aliases are deliberately absent: they are alternative
-  // spellings of names already listed, and a caller reading a refusal is
-  // looking for a fragment STP has, not for a synonym of one.
-  static const char* supportedLogicsPhrase()
-  {
-    return "ALL (the supported quantifier-free fragments), QF_BV, QF_ABV, QF_AX, QF_UF, QF_UFBV, QF_AUFBV, QF_LRA, QF_UFLRA, "
-           "QF_AUFLRA, the floating-point logics QF_FP, QF_BVFP, QF_ABVFP, "
-           "QF_UFFP, QF_UFBVFP, QF_AUFBVFP, and their LRA variants";
   }
 
   void reportRedeclaredName();
@@ -2394,71 +2332,10 @@ cmdi:
 |
      LOGIC_TOK STRING_TOK
     {
-      // The *FPLRA logics are the FP logics plus the theory of reals, and
-      // they open both theories' keywords: Real declarations and linear
-      // arithmetic, fp.to_real, and a Real constant under to_fp, which the
-      // Real keywords lex as a Real term and createFPToFP folds exactly as
-      // the literal forms are. Only a symbolic Real under to_fp is refused.
-      // A numeral inside an indexed identifier stays an index (the lexer
-      // tracks "(_ ... )"), so (_ BitVec 8) and ((_ to_fp 8 24) RNE 1) read
-      // as they do in the FP logics.
-      // A logic containing UF enables the SMT-LIB UF frontend. The command
-      // line flag remains useful for inputs whose declared logic omits UF,
-      // but a correctly classified input must not need a second, nonstandard
-      // switch to make its own logic work. The UF+FP names are floating-point
-      // logics in their own right: outside one, "RoundingMode" is not even a
-      // token (see SMT2SetFloatTokens below).
+      // Which names are decided, and what each switches on, is read in one
+      // place (stp/Util/LogicName.h); setLogic opens the keywords, so the
+      // logic option cannot come to differ from this command.
       //
-      // SMT-LIB orders the theory letters A, UF, BV, FP, so the name a
-      // benchmark carries for arrays with uninterpreted functions and floats
-      // is QF_AUFBVFP -- the same order this file already uses for QF_AUFBV.
-      // QF_UFABVFP is accepted as an alias for it: it is the spelling this
-      // branch shipped first and several fixtures name it. Apply the same
-      // rule to the FPLRA forms accepted for each non-UF FP logic.
-      const bool uf_fp_logic =
-            0 == strcmp($2->c_str(),"QF_UFFP") ||
-            0 == strcmp($2->c_str(),"QF_UFBVFP") ||
-            0 == strcmp($2->c_str(),"QF_AUFBVFP") ||
-            0 == strcmp($2->c_str(),"QF_UFABVFP") ||
-            0 == strcmp($2->c_str(),"QF_UFFPLRA") ||
-            0 == strcmp($2->c_str(),"QF_UFBVFPLRA") ||
-            0 == strcmp($2->c_str(),"QF_AUFBVFPLRA") ||
-            0 == strcmp($2->c_str(),"QF_UFABVFPLRA");
-      const bool uf_logic =
-            0 == strcmp($2->c_str(),"QF_UFLRA") ||
-            0 == strcmp($2->c_str(),"QF_AUFLRA") ||
-            0 == strcmp($2->c_str(),"QF_UF") ||
-            0 == strcmp($2->c_str(),"QF_UFBV") ||
-            0 == strcmp($2->c_str(),"QF_AUFBV") ||
-            uf_fp_logic;
-      const bool fp_logic =
-            0 == strcmp($2->c_str(),"QF_FP") ||
-            0 == strcmp($2->c_str(),"QF_BVFP") ||
-            0 == strcmp($2->c_str(),"QF_ABVFP") ||
-            0 == strcmp($2->c_str(),"QF_FPLRA") ||
-            0 == strcmp($2->c_str(),"QF_BVFPLRA") ||
-            0 == strcmp($2->c_str(),"QF_ABVFPLRA") ||
-            uf_fp_logic;
-      const bool fp_lra_logic =
-            0 == strcmp($2->c_str(),"QF_FPLRA") ||
-            0 == strcmp($2->c_str(),"QF_BVFPLRA") ||
-            0 == strcmp($2->c_str(),"QF_ABVFPLRA") ||
-            0 == strcmp($2->c_str(),"QF_UFFPLRA") ||
-            0 == strcmp($2->c_str(),"QF_UFBVFPLRA") ||
-            0 == strcmp($2->c_str(),"QF_AUFBVFPLRA") ||
-            0 == strcmp($2->c_str(),"QF_UFABVFPLRA");
-      const bool real_logic = 0 == strcmp($2->c_str(),"QF_LRA") ||
-                         0 == strcmp($2->c_str(),"QF_UFLRA") ||
-                         0 == strcmp($2->c_str(),"QF_AUFLRA") ||
-                         fp_lra_logic;
-      const bool all_logic = *$2 == "ALL";
-      const bool supported_logic = all_logic ||
-            0 == strcmp($2->c_str(),"QF_BV") ||
-            0 == strcmp($2->c_str(),"QF_ABV") ||
-            0 == strcmp($2->c_str(),"QF_AX") ||
-            uf_logic ||
-            fp_logic ||
-            real_logic;
       // A logic STP cannot decide ends the session. STP answers
       // (get-info :error-behavior) with immediate-exit, and continuing here
       // was the one place that answer was untrue: the refusal was printed,
@@ -2466,27 +2343,18 @@ cmdi:
       // a verdict for a benchmark STP had just said it could not accept.
       // Which of the two diagnostics is right is the only thing left to
       // decide, and neither one returns.
-      if (!supported_logic)
+      const stp::LogicTheories logic = stp::classifyLogic(*$2);
+      if (!logic.supported)
       {
-        std::string message = isSMTLIBLogicName(*$2)
+        std::string message = logic.known
                                   ? "unsupported logic: STP decides "
                                   : "unknown logic: SMT-LIB names no logic "
                                     "this way, and STP decides ";
-        message += supportedLogicsPhrase();
+        message += stp::supportedLogicsPhrase();
         fatal_yyerror(message.c_str());
       }
-      // The incremental frontend needs only this validated logic name to
-      // choose its measured automatic-engagement policy. reset clears the
-      // classification; reset-assertions retains it with the SMT-LIB logic.
       stp::GlobalParserInterface->setLogic(*$2);
       stp::GlobalParserInterface->noteDeclaredLogic(*$2);
-      // The floating-point keywords exist only inside the FP logics;
-      // everywhere else names like "fp" or "NaN" stay ordinary symbols,
-      // exactly as before floating-point support existed.
-      stp::SMT2SetFloatTokens(all_logic || fp_logic);
-      stp::SMT2SetRealTokens(all_logic || real_logic);
-      stp::SMT2SetBitVectorTokens(stp::GlobalParserInterface->all_theory_tokens ||
-                                all_logic || fp_logic || $2->find("BV") != std::string::npos);
       stp::GlobalParserInterface->success();
       stp::releaseParserValue($2);
     }

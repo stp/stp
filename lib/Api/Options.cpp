@@ -32,6 +32,7 @@ THE SOFTWARE.
 
 #include "stp/FloatBlaster/FpAbstraction.h"
 #include "stp/Sat/SearchBias.h"
+#include "stp/Util/LogicName.h"
 #include "stp/config.h"
 
 #include <algorithm>
@@ -1129,16 +1130,17 @@ bool custom_model_array_fill(EngineTarget& t, const OptionSpec&, const OptionVal
   t.flags.model_array_fill_ones = ones;
   return true;
 }
-// set-logic's side effects: the UF logics switch the UF machinery on, QF_AX
-// and the AUF logics the extensional arrays, as the content does for the
+// set-logic's side effects, from the same reading of the name that a
+// script's set-logic takes: a logic with UF switches the UF machinery on, a
+// logic with arrays the extensional arrays, as the content does for the
 // uninterpreted-functions and array-equality entries' `auto`.
 bool logic_selects_uf(const std::string& logic)
 {
-  return logic.rfind("QF_UF", 0) == 0 || logic.rfind("QF_AUF", 0) == 0;
+  return classifyLogic(logic).uf;
 }
 bool logic_selects_array_equality(const std::string& logic)
 {
-  return logic == "QF_AX" || logic.rfind("QF_AUF", 0) == 0;
+  return classifyLogic(logic).arrays;
 }
 bool custom_enable_uninterpreted_functions(EngineTarget& t, const OptionSpec&, const OptionValue& v);
 bool custom_enable_array_equality(EngineTarget& t, const OptionSpec&, const OptionValue& v);

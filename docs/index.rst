@@ -194,6 +194,25 @@ aliases of the corresponding ``QF_AUFBV*`` spellings.  A logic containing
 logic name omits ``UF``. Array logics enable extensional array equality
 without an additional command-line option.
 
+A name is read once, into the theories its letters stand for, and everything
+a logic switches on follows from that reading: the theory keywords, the
+uninterpreted functions and declared sorts (``UF``; ``AX`` brings declared
+sorts alone), and equality between whole arrays (``A`` or ``AX``). The
+``logic`` option reads a name the same way and accepts the same names,
+``ALL`` included:
+
+* ``(set-option :logic X)`` in a script is another spelling of
+  ``(set-logic X)``. It opens the same keywords and switches, and is
+  permitted in the same place: before a logic has been chosen, whether by
+  ``set-logic``, by an earlier ``(set-option :logic ...)``, or by the first
+  declaration or assertion of a script that names none.
+* ``--logic X`` on the command line (and the ``logic`` option of the
+  :doc:`API <api>`) switches on the uninterpreted functions and the array
+  equality that ``X`` carries, as ``--uninterpreted-functions`` and
+  ``--array-equality`` would. Keywords belong to the script: its own
+  ``set-logic`` (``ALL`` when it has none) still chooses the keywords it is
+  read with, and adds the switches of the logic it names.
+
 Declarations
 ------------
 

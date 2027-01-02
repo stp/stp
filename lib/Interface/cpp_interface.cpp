@@ -38,6 +38,7 @@ THE SOFTWARE.
 #include "stp/UninterpretedFunctions/UFModel.h"
 #include "stp/UninterpretedFunctions/UFRefinement.h"
 #include "stp/Util/GitSHA1.h"
+#include "stp/Util/LogicName.h"
 #include "stp/Util/SMTLibString.h"
 #include "Lra/LraFrontend.h"
 #include <cassert>
@@ -266,10 +267,11 @@ bool Cpp_interface::declaredSortsEnabled() const
 void Cpp_interface::setLogic(const std::string& logic)
 {
   mode = Mode::Assert;
-  const bool selectsUF =
-      logic == "ALL" || logic.compare(0, 5, "QF_UF") == 0 ||
-      logic.compare(0, 6, "QF_AUF") == 0;
-  if (selectsUF)
+  // What the name switches on comes from its components; the policies at
+  // the end of this function are measured on one fragment each, so they
+  // compare the name.
+  const LogicTheories theories = classifyLogic(logic);
+  if (theories.uf)
   {
     if (!uf_enabled_by_logic)
     {
@@ -281,9 +283,8 @@ void Cpp_interface::setLogic(const std::string& logic)
   else
     restoreUFOptionAfterLogic();
 
-  ax_enabled_by_logic = logic == "QF_AX";
-  const bool selectsArrays = logic == "ALL" || logic.compare(0, 4, "QF_A") == 0;
-  if (selectsArrays)
+  ax_enabled_by_logic = theories.ax;
+  if (theories.arrays)
   {
     if (!arrays_enabled_by_logic)
     {
@@ -303,6 +304,13 @@ void Cpp_interface::setLogic(const std::string& logic)
   delayed_bv_auto_engagement = logic == "QF_BV" || logic == "QF_ABV";
   lra_logic = logic == "QF_LRA";
   bm.UserFlags.uf_qf_uf_logic = logic == "QF_UF";
+
+  // Theory names are keywords only under a logic with the theory, so that
+  // a QF_BV script may still declare "fp" or "NaN". Floating-point literals
+  // and conversions are written with bit-vectors.
+  SMT2SetFloatTokens(theories.fp);
+  SMT2SetRealTokens(theories.real);
+  SMT2SetBitVectorTokens(all_theory_tokens || theories.bv || theories.fp);
 }
 
 void Cpp_interface::restoreUFOptionAfterLogic()
@@ -1052,9 +1060,6 @@ void Cpp_interface::requireCommand(const std::string& command)
     // the supported theories before the lexer reads this command's terms.
     // Metadata and stack operations alone do not choose a logic.
     setLogic("ALL");
-    SMT2SetFloatTokens(true);
-    SMT2SetRealTokens(true);
-    SMT2SetBitVectorTokens(true);
   }
   if (!allowed)
     refuseCurrentCommand(command + " is not permitted in the current solver mode");
@@ -2084,6 +2089,13 @@ void Cpp_interface::setOption(std::string option, std::string value)
   }
   else if (set_registry_option)
   {
+    // :logic names the logic as set-logic does, keywords included, so it is
+    // permitted exactly where set-logic is.
+    if (option == "logic" && protocol_checks && mode != Mode::Start)
+      refuseCurrentCommand(
+          "set-option :logic names the logic, as set-logic does: it must "
+          "come before set-logic and before anything is declared or "
+          "asserted");
     std::string diagnostic;
     if (!set_registry_option(option, value, diagnostic))
       unsupported();
@@ -2102,7 +2114,10 @@ void Cpp_interface::setOption(std::string option, std::string value)
             (mode != UserDefinedFlags::IncrementalMode::OFF && pushed_in_session);
       }
       else if (option == "logic")
+      {
         setLogic(value);
+        noteDeclaredLogic(value);
+      }
       success();
     }
   }
