@@ -823,7 +823,11 @@ bv{DIGIT}+             { return lookup(smt2text); }
  /* COMMANDS */
 "assert"                  { return commandToken(ASSERT_TOK); }
 "check-sat"               { return commandToken(CHECK_SAT_TOK); }
-"check-sat-assuming"      { return commandToken(CHECK_SAT_ASSUMING_TOK);}
+"check-sat-assuming"      { if (!commandNamePending) return lookup(smt2text);
+                            // get-unsat-assumptions echoes the terms.
+                            const int token = commandToken(CHECK_SAT_ASSUMING_TOK);
+                            BEGIN GET_VALUE_LIST;
+                            return token; }
 "declare-const"           { return commandToken(DECLARE_CONST_TOK); }
 "declare-fun"             {
                               if (!commandNamePending) return lookup(smt2text);

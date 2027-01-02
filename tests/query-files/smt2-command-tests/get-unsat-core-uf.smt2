@@ -38,7 +38,7 @@
 (check-sat-assuming (p q))
 ; CHECK-NEXT: ^\(\|same_argument\|\)$
 (get-unsat-core)
-; CHECK-NEXT: ^\(\|p\|\)$
+; CHECK-NEXT: ^\(p\)$
 (get-unsat-assumptions)
 ; CHECK-NEXT: ^sat$
 (check-sat-assuming (q))

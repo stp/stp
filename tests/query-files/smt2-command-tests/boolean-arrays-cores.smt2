@@ -24,7 +24,7 @@
 (check-sat-assuming ((select a false) (not (select b false))))
 ; CHECK-NEXT: ^\(\|same_array\|\)$
 (get-unsat-core)
-; CHECK-NEXT: ^\(\(select \|a\| false\) \(not \(select \|b\| false\)\)\)$
+; CHECK-NEXT: ^\(\(select a false\) \(not \(select b false\)\)\)$
 (get-unsat-assumptions)
 ; CHECK-NEXT: ^sat$
 (check-sat-assuming ((select a false)))

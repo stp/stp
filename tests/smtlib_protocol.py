@@ -154,7 +154,7 @@ class CommandModes(unittest.TestCase):
                 self.assertIn('(x #x2A)', result.stdout)
                 self.assertIn('(|answer| true)', result.stdout)
                 self.assertIn('unsat\n', result.stdout)
-                self.assertIn('(not (= |x|  #x2A))', result.stdout)
+                self.assertIn('((not answer))', result.stdout)
 
     def test_unsupported_options_after_logic_do_not_end_the_script(self):
         result = run('(set-logic QF_BV)(set-option :produce-proofs true)'
@@ -224,7 +224,7 @@ class CommandModes(unittest.TestCase):
 (get-unsat-assumptions)
 ''')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(result.stdout, 'unsat\n(|p| (not |p|))\n')
+        self.assertEqual(result.stdout, 'unsat\n(p (not p))\n')
 
     def test_definitions_preserve_real_fp_and_uf_models(self):
         cases = [
@@ -271,7 +271,7 @@ class CommandModes(unittest.TestCase):
 ''')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('true\ntrue\ntrue\nunsat\n', result.stdout)
-        self.assertIn('(not |p|)', result.stdout)
+        self.assertIn('(p (not p))', result.stdout)
         self.assertTrue(result.stdout.endswith('false\nfalse\nfalse\nsat\n'))
 
     def test_information_query_modes(self):
@@ -625,7 +625,7 @@ class NamedUnsatCores(unittest.TestCase):
 (check-sat-assuming (q))
 (get-unsat-assumptions)
 """, ('--incremental=on',))
-        self.assertEqual(output, 'unsat\n(|p| (not |p|))\nunsat\nunsat\n(|q|)\n')
+        self.assertEqual(output, 'unsat\n(p (not p))\nunsat\nunsat\n(q)\n')
 
     def test_option_changes_require_fresh_core_and_retire_permanent_units(self):
         output = self.check_script('''
@@ -706,7 +706,7 @@ class NamedUnsatCores(unittest.TestCase):
                     self.assertEqual(lines[0], 'unsat')
                     names = re.findall(r'\|([^|]*)\|', lines[1])
                     self.assertEqual(set(names), set(necessary))
-                    self.assertEqual(lines[2], '(|p|)')
+                    self.assertEqual(lines[2], '(p)')
                     self.assertEqual(lines[3], 'sat')
                     self.assertIn('(p false)', output)
                     # Replay the two projections together with the unnamed
