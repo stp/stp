@@ -442,6 +442,12 @@ private:
   // the option settable again; reset-assertions deliberately does not.
   bool session_touched;
 
+  // Whether anything has been asserted or checked since start-up or the
+  // last reset. :produce-models and :produce-assignments may only be
+  // turned on while this is false -- see setOption. init() clears it;
+  // reset-assertions and pop do not, as for session_touched.
+  bool model_options_fixed;
+
   // Whether the model held by the counterexample tables answers for the
   // current assertion stack. Set by checkSat from the solve's outcome;
   // cleared by anything SMT-LIB says invalidates a model (assert, push,

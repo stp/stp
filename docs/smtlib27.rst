@@ -43,6 +43,25 @@ equality automatically; UF logics enable uninterpreted functions. See
 :doc:`index` for the accepted logic names and :doc:`linear-real-arithmetic`
 for the linear arithmetic fragment.
 
+``:produce-models`` and ``:produce-assignments`` can be turned on only
+before the first ``assert``, ``check-sat`` or ``check-sat-assuming``, and
+turned off at any time. Turning one on later is an error, unless it is
+already on::
+
+    (set-logic QF_BV)
+    (declare-const p Bool)
+    (assert p)
+    (set-option :produce-models true)
+    ; (error "set-option :produce-models must come before anything is
+    ;         asserted or checked")
+
+An option turned off after that point stays off until ``reset``;
+``reset-assertions`` and ``pop`` preserve the options and do not reopen
+them. With one of the two off, the queries of the other are still
+answered. ``:produce-unsat-cores`` and ``:produce-unsat-assumptions`` may
+change in either direction between checks: the next check rebuilds what
+they need.
+
 A model query requires the relevant option and a current satisfiable
 context. An assertion, declaration, nonzero ``push`` or ``pop``, or
 ``reset-assertions`` ends that context: check again before querying a
@@ -177,9 +196,14 @@ reports that it uses 2.6 semantics when asked for version 2.7.
 Restrictions needed for a reliable answer remain. Assertions, declarations
 and nonzero stack changes invalidate the current model. The existing
 restriction on changing ``:global-declarations`` after declarations or
-assertions prevents changing their scope retroactively. ``:reason-unknown``
-requires an unknown result, as it does in cvc5; Bitwuzla does not implement
-``get-info``.
+assertions prevents changing their scope retroactively.
+``:produce-models`` and ``:produce-assignments`` cannot be turned on after
+the first assertion or check: model construction is tracked from the first
+assertion, so enabling one later would promise a model of state that was
+not recorded. Turning one off needs no tracking and is accepted anywhere.
+The two core options are not tied to that tracking and stay settable.
+``:reason-unknown`` requires an unknown result, as it does in cvc5;
+Bitwuzla does not implement ``get-info``.
 
 Malformed option values, incorrect result sorts, malformed ``let`` bindings,
 and non-closed ``:named`` terms still produce errors. The two other solvers
@@ -212,7 +236,8 @@ Named unsat cores
 -----------------
 
 Enable ``:produce-unsat-cores`` before the check whose core is needed. Like
-the other production options, it is accepted before or after ``set-logic``.
+the other production options, it is accepted before or after ``set-logic``;
+unlike the model options, it may also be turned on between checks.
 After an ``unsat`` answer, ``get-unsat-core`` returns a list of assertion
 labels::
 
