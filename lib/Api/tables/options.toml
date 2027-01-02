@@ -181,15 +181,15 @@ name = "logic"
 id = 4
 type = "enum"
 default = ""
-# the logics a script's set-logic accepts (lib/Parser/smt2.y), QF_UFABVFP and its LRA form included
-values = ["QF_BV", "QF_ABV", "QF_AX", "QF_UF", "QF_UFBV", "QF_AUFBV", "QF_LRA", "QF_UFLRA", "QF_AUFLRA", "QF_FP", "QF_BVFP", "QF_ABVFP", "QF_UFFP", "QF_UFBVFP", "QF_AUFBVFP", "QF_UFABVFP", "QF_FPLRA", "QF_BVFPLRA", "QF_ABVFPLRA", "QF_UFFPLRA", "QF_UFBVFPLRA", "QF_AUFBVFPLRA", "QF_UFABVFPLRA"]
+# the logics classifyLogic() (stp/Util/LogicName.h) reports as supported, the two aliases included
+values = ["QF_BV", "QF_ABV", "QF_AX", "QF_UF", "QF_UFBV", "QF_AUFBV", "QF_LRA", "QF_UFLRA", "QF_AUFLRA", "QF_FP", "QF_BVFP", "QF_ABVFP", "QF_UFFP", "QF_UFBVFP", "QF_AUFBVFP", "QF_UFABVFP", "QF_FPLRA", "QF_BVFPLRA", "QF_ABVFPLRA", "QF_UFFPLRA", "QF_UFBVFPLRA", "QF_AUFBVFPLRA", "QF_UFABVFPLRA", "ALL"]
 tier = "stable"
 settable = "before-first-check"
 scope = "solver"
 engine = { custom = "logic" }
 category = "frontend"
 implies = "a logic with UF -> the UF machinery on; a logic with arrays (A or AX) -> extensional arrays on, both read from the name as a script's set-logic reads it; each as the content engages them under the uninterpreted-functions and array-equality entries' auto (their on and off win), and another logic, or none, takes it back. A script's own set-logic acts in the frontend (the QF_BV/QF_ABV engagement policy, QF_LRA's Real checks), not through this entry"
-cli_help = "the logic whose switches the run takes: the UF machinery for a logic with UF, extensional arrays for a logic with arrays (A or AX); a script's own set-logic decides for the script"
+cli_help = "the logic whose switches the run takes: the UF machinery for a logic with UF, extensional arrays for a logic with arrays (A or AX); a script's own set-logic still chooses its keywords and adds the switches of the logic it names"
 help = "the logic whose switches the run takes (the UF machinery, extensional arrays); a script's own set-logic does not write it -- see Solver::declared_logic()"
 
 [[option]]

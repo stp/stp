@@ -299,6 +299,13 @@ void Cpp_interface::setLogic(const std::string& logic)
   delayed_bv_auto_engagement = logic == "QF_BV" || logic == "QF_ABV";
   lra_logic = logic == "QF_LRA";
   bm.UserFlags.uf_qf_uf_logic = logic == "QF_UF";
+
+  // Theory names are keywords only under a logic with the theory, so that
+  // a QF_BV script may still declare "fp" or "NaN". Floating-point literals
+  // and conversions are written with bit-vectors.
+  SMT2SetFloatTokens(theories.fp);
+  SMT2SetRealTokens(theories.real);
+  SMT2SetBitVectorTokens(all_theory_tokens || theories.bv || theories.fp);
 }
 
 void Cpp_interface::restoreUFOptionAfterLogic()
@@ -1048,9 +1055,6 @@ void Cpp_interface::requireCommand(const std::string& command)
     // the supported theories before the lexer reads this command's terms.
     // Metadata and stack operations alone do not choose a logic.
     setLogic("ALL");
-    SMT2SetFloatTokens(true);
-    SMT2SetRealTokens(true);
-    SMT2SetBitVectorTokens(true);
   }
   if (!allowed)
     refuseCurrentCommand(command + " is not permitted in the current solver mode");
@@ -2062,6 +2066,13 @@ void Cpp_interface::setOption(std::string option, std::string value)
   }
   else if (set_registry_option)
   {
+    // :logic names the logic as set-logic does, keywords included, so it is
+    // permitted exactly where set-logic is.
+    if (option == "logic" && protocol_checks && mode != Mode::Start)
+      refuseCurrentCommand(
+          "set-option :logic names the logic, as set-logic does: it must "
+          "come before set-logic and before anything is declared or "
+          "asserted");
     std::string diagnostic;
     if (!set_registry_option(option, value, diagnostic))
       unsupported();
@@ -2080,7 +2091,10 @@ void Cpp_interface::setOption(std::string option, std::string value)
             (mode != UserDefinedFlags::IncrementalMode::OFF && pushed_in_session);
       }
       else if (option == "logic")
+      {
         setLogic(value);
+        noteDeclaredLogic(value);
+      }
       success();
     }
   }

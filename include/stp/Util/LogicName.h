@@ -112,6 +112,17 @@ inline LogicTheories classifyLogic(std::string_view written)
   return result;
 }
 
+// The logics classifyLogic() reports as supported, as a refusal reads them
+// out. The aliases are absent on purpose: a reader of a refusal is looking
+// for a fragment STP has, not for a second spelling of one.
+inline const char* supportedLogicsPhrase()
+{
+  return "ALL (the supported quantifier-free fragments), QF_BV, QF_ABV, "
+         "QF_AX, QF_UF, QF_UFBV, QF_AUFBV, QF_LRA, QF_UFLRA, "
+         "QF_AUFLRA, the floating-point logics QF_FP, QF_BVFP, QF_ABVFP, "
+         "QF_UFFP, QF_UFBVFP, QF_AUFBVFP, and their LRA variants";
+}
+
 } // namespace stp
 
 #endif
