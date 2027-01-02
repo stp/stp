@@ -1371,6 +1371,25 @@ void Cpp_interface::popAssumptionFrame()
 
 void Cpp_interface::checkSatAssuming(const ASTVec& assumptions)
 {
+  // No script text: the printed node stands in for it.
+  std::vector<GetValueTerm> spelled;
+  spelled.reserve(assumptions.size());
+  for (const ASTNode& a : assumptions)
+  {
+    std::ostringstream os;
+    printer::SMTLIB2_Print1(os, a, 0, false);
+    spelled.push_back(GetValueTerm{os.str(), a});
+  }
+  checkSatAssuming(spelled);
+}
+
+void Cpp_interface::checkSatAssuming(const std::vector<GetValueTerm>& spelled)
+{
+  ASTVec assumptions;
+  assumptions.reserve(spelled.size());
+  for (const GetValueTerm& term : spelled)
+    assumptions.push_back(term.node);
+
   const EngineWork work(engine_work_failed);
   // The parser reduces a malformed UF subexpression to a typed carrier so it
   // can reach this outer boundary. Rejection is transactional: in particular
@@ -1414,7 +1433,9 @@ void Cpp_interface::checkSatAssuming(const ASTVec& assumptions)
 
   // Remember the round for get-unsat-assumptions; the verdict is read
   // before the frame pop erases its cache entry.
-  lastAssumptionTerms = assumptions;
+  lastAssumptionTexts.clear();
+  for (const GetValueTerm& term : spelled)
+    lastAssumptionTexts.push_back(term.text);
   lastAssumingResult = cache.back().result;
   lastCheckWasAssuming = true;
 
@@ -2635,7 +2656,7 @@ void Cpp_interface::getUnsatAssumptions()
   // untracked whole-stack rounds.
   std::vector<size_t> used = last_core_assumption_indices;
   if (!last_assumption_core_available)
-    for (size_t i = 0; i < lastAssumptionTerms.size(); ++i)
+    for (size_t i = 0; i < lastAssumptionTexts.size(); ++i)
       used.push_back(i);
 
   std::ostringstream os;
@@ -2646,7 +2667,9 @@ void Cpp_interface::getUnsatAssumptions()
     if (!first)
       os << " ";
     first = false;
-    printer::SMTLIB2_Print1(os, lastAssumptionTerms[i], 0, false);
+    // The text, not the node: the factory rewrites as the grammar builds,
+    // and a defined name's node is its body.
+    os << lastAssumptionTexts[i];
   }
   os << ")";
   cout << os.str() << endl;

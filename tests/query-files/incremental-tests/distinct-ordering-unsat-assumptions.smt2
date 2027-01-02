@@ -8,7 +8,7 @@
 ; RUN: %solver -s --incremental=on %s 2>&1 | %OutputCheck %s
 ; CHECK: Ordered 1 symmetric distinct group\(s\) in an assumption-scoped incremental block
 ; CHECK: ^unsat
-; CHECK: ^\(.*\|p\|.*\)$
+; CHECK: ^\(.* p\)$
 ;
 (set-logic QF_BV)
 (set-option :produce-unsat-assumptions true)

@@ -30,7 +30,7 @@
 ; CHECK-NEXT: ^unsat$
 (check-sat-assuming (p (not p)))
 (set-option :random-seed 1)
-; CHECK-NEXT: ^\(\|p\| \(not \|p\|\)\)$
+; CHECK-NEXT: ^\(p \(not p\)\)$
 (get-unsat-assumptions)
 ; CHECK-NEXT: ^sat$
 (check-sat-assuming (p))

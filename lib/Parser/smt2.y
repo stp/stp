@@ -1852,8 +1852,8 @@
 %start cmd
 
 %type <vec> an_formulas an_terms function_params an_mixed
-%type <get_value_term> get_value_term
-%type <get_value_terms> get_value_terms
+%type <get_value_term> get_value_term assumption
+%type <get_value_terms> get_value_terms assumptions
 
 %type <node> an_term an_formula an_boolean function_param an_const an_fp_term an_fp_predicate an_rounding_mode
 %type <node> definition_body
@@ -2164,7 +2164,7 @@ cmdi:
       stp::GlobalParserInterface->checkSat(stp::GlobalParserInterface->getAssertVector());
     }
 |
-     CHECK_SAT_ASSUMING_TOK LPAREN_TOK an_formulas RPAREN_TOK
+     CHECK_SAT_ASSUMING_TOK LPAREN_TOK assumptions RPAREN_TOK
     {
       // The standard's argument is a list of prop_literals, i.e. boolean
       // symbols or their negations. We accept any boolean formula, which
@@ -2994,6 +2994,31 @@ get_value_term
 
 get_value_term:
 GET_VALUE_TERM_TOK an_term
+{
+  $$ = new stp::GetValueTerm{*$1, *$2};
+  stp::releaseParserValue($1);
+  stp::GlobalParserInterface->deleteNode($2);
+}
+;
+
+// A check-sat-assuming assumption, with its text for get-unsat-assumptions.
+assumptions:
+assumption
+{
+  $$ = new std::vector<stp::GetValueTerm>;
+  $$->push_back(*$1);
+  stp::releaseParserValue($1);
+}
+| assumptions assumption
+{
+  $$ = $1;
+  $$->push_back(*$2);
+  stp::releaseParserValue($2);
+}
+;
+
+assumption:
+GET_VALUE_TERM_TOK an_formula
 {
   $$ = new stp::GetValueTerm{*$1, *$2};
   stp::releaseParserValue($1);

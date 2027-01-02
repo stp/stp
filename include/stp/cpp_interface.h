@@ -501,7 +501,9 @@ private:
   // and whether it is still the last thing that happened to the assertion
   // stack -- get-unsat-assumptions answers from these, and any stack
   // change or ordinary check invalidates them, mirroring model_valid.
-  ASTVec lastAssumptionTerms;
+  // The terms are kept as the script spelled them: a node cannot be
+  // printed back as the assumption it was parsed from.
+  std::vector<std::string> lastAssumptionTexts;
   SOLVER_RETURN_TYPE lastAssumingResult = SOLVER_UNDECIDED;
   bool lastCheckWasAssuming = false;
 
@@ -846,6 +848,8 @@ public:
   // that retains the model, so get-value and get-model afterwards answer
   // under the assumptions, and the assertion stack is unchanged.
   DLL_PUBLIC void checkSatAssuming(const ASTVec& assumptions);
+  // The parser's entry: get-unsat-assumptions echoes each term's text.
+  DLL_PUBLIC void checkSatAssuming(const std::vector<GetValueTerm>& assumptions);
 
   // After an unsat check-sat-assuming: the subset of its assumptions the
   // refutation used, printed as an SMT-LIB list of terms. The driver

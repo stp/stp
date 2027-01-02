@@ -14,10 +14,10 @@
 (check-sat-assuming ((not p) q))
 ; CHECK-NEXT: ^\(\|positive\|\)$
 (get-unsat-core)
-; CHECK-NEXT: ^\(\(not \|p\|\)\)$
+; CHECK-NEXT: ^\(\(not p\)\)$
 (get-unsat-assumptions)
 ; Reading the projections in the other order gives the same answers.
-; CHECK-NEXT: ^\(\(not \|p\|\)\)$
+; CHECK-NEXT: ^\(\(not p\)\)$
 (get-unsat-assumptions)
 ; CHECK-NEXT: ^\(\|positive\|\)$
 (get-unsat-core)
@@ -27,7 +27,7 @@
 (check-sat-assuming (q (not q)))
 ; CHECK-NEXT: ^\(\)$
 (get-unsat-core)
-; CHECK-NEXT: ^\(\|q\| \(not \|q\|\)\)$
+; CHECK-NEXT: ^\(q \(not q\)\)$
 (get-unsat-assumptions)
 
 ; An ordinary check supersedes the assumptions from the previous check.

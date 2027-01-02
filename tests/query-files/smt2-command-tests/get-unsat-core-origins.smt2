@@ -23,7 +23,7 @@
 (check-sat-assuming ((not q) r))
 ; CHECK-NEXT: ^\(\|bundle\|\)$
 (get-unsat-core)
-; CHECK-NEXT: ^\(\(not \|q\|\)\)$
+; CHECK-NEXT: ^\(\(not q\)\)$
 (get-unsat-assumptions)
 
 ; A source at the same stack position must receive its current label.
