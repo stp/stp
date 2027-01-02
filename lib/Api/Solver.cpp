@@ -883,6 +883,10 @@ Result SolverImpl::run_check_impl(const char* fn, const std::vector<ASTNode>& as
   try
   {
     bool active_real = lra::Frontend::containsRealSyntax(query);
+    // The query's conjunction can fold to a constant and lose a Real term
+    // that the assumptions still hold in source form.
+    for (size_t i = 0; !active_real && i < assumptions.size(); ++i)
+      active_real = lra::Frontend::containsRealSyntax(assumptions[i]);
     if (!active_real)
       for (const ASTNode& a : bm->GetAsserts())
         if (lra::Frontend::containsRealSyntax(a))
