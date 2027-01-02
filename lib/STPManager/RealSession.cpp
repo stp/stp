@@ -458,6 +458,10 @@ SOLVER_RETURN_TYPE STP::checkSatRealSession(const std::vector<ASTVec*>& levels,
                 << std::endl;
     ++session.checks;
     handled = true;
+    // As on the batch path: a reader of this model values a function's
+    // non-Real argument from the counterexample.
+    if (res == SOLVER_INVALID && bm->HasRealModel())
+      lendCounterexampleToRealModel();
     return res;
   }
   catch (const PreparationInterrupted& stopped)
