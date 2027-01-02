@@ -387,6 +387,45 @@ bool observesRealArgument(const LoweredApplicationView& view)
 
 } // namespace
 
+void STP::lendCounterexampleToRealModel()
+{
+  AbsRefine_CounterExample* counterexample = Ctr_Example;
+  STPMgr* manager = bm;
+  bm->SetRealConditionOracle(
+      [counterexample, manager](const ASTNode& condition) {
+        const ASTNode decided = counterexample->ModelValueOfFormula(condition);
+        if (decided == manager->ASTTrue) return true;
+        if (decided == manager->ASTFalse) return false;
+        throw std::runtime_error(
+            "Real ite condition did not evaluate to a Boolean constant");
+      });
+  bm->SetRealScalarKeyOracle(
+      [counterexample, manager](const ASTNode& argument) {
+        std::string key;
+        if (!UFModel::scalarModelKey(manager, counterexample, argument,
+                                     argument.GetSourceSort(), key))
+          throw std::runtime_error(
+              "Real function argument has no concrete scalar model value");
+        return key;
+      });
+}
+
+bool STP::installSymbolFreeRealModel()
+{
+  // Only with no Real symbol declared: this model must not give one a value.
+  if (bm->HasRealModel() || !bm->AllRealSymbols().empty())
+    return false;
+  bm->InstallRealModel(
+      new lra::RealModel(lra::Frontend(*bm).numberLimits(), {}, ASTVec()));
+  return true;
+}
+
+void STP::provideRealModelForReader()
+{
+  if (installSymbolFreeRealModel())
+    lendCounterexampleToRealModel();
+}
+
 SOLVER_RETURN_TYPE STP::topLevelSTPOnce(const ASTNode& inputasserts,
                                         const ASTNode& query,
                                         std::chrono::steady_clock::time_point
@@ -707,11 +746,8 @@ SOLVER_RETURN_TYPE STP::topLevelSTPOnce(const ASTNode& inputasserts,
   // in the solved formula, so no Real solve ran to commit a model. Such an
   // argument is a term over constants and the counterexample, which a model
   // of no symbols evaluates; the model printer and get-value read it there.
-  // Only with no Real symbol declared: this model must not give one a value.
-  if (result == SOLVER_INVALID && !bm->HasRealModel() &&
-      bm->AllRealSymbols().empty() && observesRealArgument(*batchUFView))
-    bm->InstallRealModel(new lra::RealModel(
-        lra::Frontend(*bm).numberLimits(), {}, ASTVec()));
+  if (result == SOLVER_INVALID && observesRealArgument(*batchUFView))
+    installSymbolFreeRealModel();
   // Install both parts of the combined interpretation before indexing UF
   // observations: an argument can be scalar-valued, or a Real ite whose
   // condition needs the counterexample. The counterexample outlives this
@@ -720,26 +756,7 @@ SOLVER_RETURN_TYPE STP::topLevelSTPOnce(const ASTNode& inputasserts,
   {
     try
     {
-      AbsRefine_CounterExample* counterexample = Ctr_Example;
-      STPMgr* manager = bm;
-      bm->SetRealConditionOracle(
-          [counterexample, manager](const ASTNode& condition) {
-            const ASTNode decided =
-                counterexample->ModelValueOfFormula(condition);
-            if (decided == manager->ASTTrue) return true;
-            if (decided == manager->ASTFalse) return false;
-            throw std::runtime_error(
-                "Real ite condition did not evaluate to a Boolean constant");
-          });
-      bm->SetRealScalarKeyOracle(
-          [counterexample, manager](const ASTNode& argument) {
-            std::string key;
-            if (!UFModel::scalarModelKey(manager, counterexample, argument,
-                                         argument.GetSourceSort(), key))
-              throw std::runtime_error(
-                  "Real function argument has no concrete scalar model value");
-            return key;
-          });
+      lendCounterexampleToRealModel();
       if (batchUFView->active())
         bm->PublishRealApplicationValues(batchUFView->handleToResult);
     }

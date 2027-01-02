@@ -2447,6 +2447,17 @@ static void printGetValuePair(std::ostream& os, const std::string& text,
      << ")" << std::endl;
 }
 
+// A Real term a model reader evaluates need not be in the assertions, and
+// with no Real symbol declared no Real solve ran to install the model it is
+// read from. Call only once the current model is known to be readable.
+static void provideRealModelFor(const ASTNode& n)
+{
+  if (GlobalSTP != NULL &&
+      (n.GetSourceSort().kind() == SourceSort::Kind::Real ||
+       lra::Frontend::containsRealSyntax(n)))
+    GlobalSTP->provideRealModelForReader();
+}
+
 void Cpp_interface::getValue(const std::vector<GetValueTerm>& terms)
 {
   const EngineWork work(engine_work_failed);
@@ -2474,6 +2485,9 @@ void Cpp_interface::getValue(const std::vector<GetValueTerm>& terms)
   // The evaluator completes an application nothing certified with a default.
   if (GlobalSTP != NULL)
     GlobalSTP->Ctr_Example->requireCertifiedFunctionModel();
+
+  for (const GetValueTerm& term : terms)
+    provideRealModelFor(term.node);
 
   std::ostringstream os;
 
@@ -2570,6 +2584,7 @@ void Cpp_interface::getAssignment()
   {
     if (!first) response << " ";
     first = false;
+    provideRealModelFor(label.second);
     const ASTNode value = GlobalSTP->Ctr_Example->ModelValueOfFormula(label.second);
     response << "(|" << label.first << "| "
              << (value == bm.ASTTrue ? "true" : "false") << ")";
