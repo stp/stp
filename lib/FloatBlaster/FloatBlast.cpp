@@ -914,9 +914,10 @@ private:
       ASTVec children;
       children.reserve(n.Degree());
       bool changed = false;
+      const size_t cell = storedCellOperand(n);
       for (size_t i = 0; i < n.Degree(); ++i)
       {
-        const ASTNode child = lower(n[i]);
+        const ASTNode child = i == cell ? storedPacked(n[i]) : lower(n[i]);
         changed = changed || child != n[i];
         children.push_back(child);
       }
@@ -925,6 +926,66 @@ private:
 
     traversal_cache[n] = out;
     return out;
+  }
+
+  // Which operand of n is a float put into an array cell: a write's value
+  // or a constant array's default. n.Degree() when there is none.
+  static size_t storedCellOperand(const ASTNode& n)
+  {
+    const Kind k = n.GetKind();
+    const size_t cell =
+        k == WRITE ? 2 : k == CONST_ARRAY ? 0 : n.Degree();
+    if (cell >= n.Degree() ||
+        n[cell].GetSourceSort().kind() != SourceSort::Kind::FloatingPoint)
+      return n.Degree();
+    return cell;
+  }
+
+  // Whether the packed view of n can be a NaN other than the canonical
+  // one with the formula unable to choose otherwise: a reinterpretation
+  // of non-constant bits, a legacy carrier, or a mux with such a branch.
+  // A symbol, a read and an application are free in their payload, and
+  // an operation packs canonically.
+  static bool packsFixedPayload(const ASTNode& n)
+  {
+    ASTVec pending(1, n);
+    ASTNodeSet seen;
+    while (!pending.empty())
+    {
+      const ASTNode current = pending.back();
+      pending.pop_back();
+      if (!seen.insert(current).second)
+        continue;
+      const Kind k = current.GetKind();
+      if (current.Degree() == 0 || k == READ || k == UF_APPLY)
+        continue;
+      if (k == ITE)
+      {
+        pending.push_back(current[1]);
+        pending.push_back(current[2]);
+        continue;
+      }
+      if (k == FP_TOFP && current.Degree() == 3)
+      {
+        if (current[2].GetKind() != BVCONST)
+          return true;
+        continue;
+      }
+      if (!is_FP_kind(k))
+        return true;
+    }
+    return false;
+  }
+
+  // Packed view of a float stored into an array cell. Whole arrays are
+  // compared cell by cell on bits (extensionality lemmas, congruence over
+  // array arguments), so a stored NaN must be the canonical one.
+  ASTNode storedPacked(const ASTNode& n)
+  {
+    if (!packsFixedPayload(n))
+      return asPacked(n);
+    return lower(
+        node_factory->CreateTerm(FP_TO_IEEE_BV, n.GetValueWidth(), n));
   }
 
   // One branch of a float-valued mux, as packed bits. A branch that names
