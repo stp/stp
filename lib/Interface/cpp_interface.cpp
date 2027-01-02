@@ -38,6 +38,7 @@ THE SOFTWARE.
 #include "stp/UninterpretedFunctions/UFModel.h"
 #include "stp/UninterpretedFunctions/UFRefinement.h"
 #include "stp/Util/GitSHA1.h"
+#include "stp/Util/LogicName.h"
 #include "stp/Util/SMTLibString.h"
 #include "Lra/LraFrontend.h"
 #include <cassert>
@@ -261,10 +262,11 @@ bool Cpp_interface::declaredSortsEnabled() const
 void Cpp_interface::setLogic(const std::string& logic)
 {
   mode = Mode::Assert;
-  const bool selectsUF =
-      logic == "ALL" || logic.compare(0, 5, "QF_UF") == 0 ||
-      logic.compare(0, 6, "QF_AUF") == 0;
-  if (selectsUF)
+  // What the name switches on comes from its components; the policies at
+  // the end of this function are measured on one fragment each, so they
+  // compare the name.
+  const LogicTheories theories = classifyLogic(logic);
+  if (theories.uf)
   {
     if (!uf_enabled_by_logic)
     {
@@ -276,9 +278,8 @@ void Cpp_interface::setLogic(const std::string& logic)
   else
     restoreUFOptionAfterLogic();
 
-  ax_enabled_by_logic = logic == "QF_AX";
-  const bool selectsArrays = logic == "ALL" || logic.compare(0, 4, "QF_A") == 0;
-  if (selectsArrays)
+  ax_enabled_by_logic = theories.ax;
+  if (theories.arrays)
   {
     if (!arrays_enabled_by_logic)
     {
