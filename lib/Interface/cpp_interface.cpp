@@ -1489,6 +1489,11 @@ void Cpp_interface::checkSat(const ASTVec& assertionsSMT2,
   bool active_real = lra_logic || !bm.AllRealSymbols().empty();
   for (const ASTNode& assertion : assertionsSMT2)
     active_real = active_real || lra::Frontend::containsRealSyntax(assertion);
+  // A level's conjunction can fold to false and lose a Real term that the
+  // core terms and the assumption frame still hold in source form.
+  for (const ASTVec* level : bm.AssertLevels())
+    for (size_t i = 0; !active_real && i < level->size(); ++i)
+      active_real = lra::Frontend::containsRealSyntax((*level)[i]);
   // A new public check invalidates the previous exact model until this call
   // reaches a fresh all-checkers-consistent candidate.
 

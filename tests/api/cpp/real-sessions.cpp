@@ -275,5 +275,32 @@ TEST_P(RealSessions, RealComparisonInAFunctionArgumentIsUnknown)
   }
 }
 
+// With no Real symbol declared, the assumptions are the only place a Real
+// term stands once their conjunction has folded to false.
+TEST_P(RealSessions, FoldedAssumptionsKeepARealArgument)
+{
+  for (const char* incremental : {"auto", "on"})
+  {
+    stp::Options o;
+    o.set("sat-backend", GetParam());
+    o.set("incremental", incremental);
+    stp::TermManager tm;
+    stp::Solver solver(tm, o);
+    solver.parse_smt2("(set-logic ALL)(declare-fun f (Real) Bool)");
+    const auto application = solver.parse_term("(f 1.5)");
+    const auto no = solver.parse_term("false");
+    const std::vector<std::vector<stp::Term>> cases{{application, !application},
+                                                    {application, no}};
+    for (const auto& assumptions : cases)
+    {
+      const auto result = solver.check_sat(assumptions);
+      EXPECT_TRUE(result.is_unsat()) << result;
+      EXPECT_FALSE(solver.unsat_assumptions().empty());
+    }
+    EXPECT_TRUE(solver.check_sat({application}).is_sat());
+    EXPECT_EQ(tm.mk_bv_sort(16).bv_size(), 16u); // not poisoned
+  }
+}
+
 INSTANTIATE_TEST_SUITE_P(AvailableBackends, RealSessions,
                          ::testing::ValuesIn(stp::sat_backends()));
