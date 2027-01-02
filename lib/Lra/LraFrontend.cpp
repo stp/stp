@@ -16,6 +16,7 @@
 #include <optional>
 #include <new>
 #include <sstream>
+#include <unordered_set>
 #include <utility>
 
 namespace stp {
@@ -501,11 +502,9 @@ public:
         const ASTNode child = frame.node[frame.next++];
         if (child.GetSourceSort().kind() != SourceSort::Kind::Bool)
         {
-          if (Frontend::containsRealSyntax(child))
-            throw FrontendFailure(FrontendFailureKind::Unsupported,
-                                  "unsupported Real syntax crossed a Boolean "
-                                  "abstraction boundary");
-          frame.rewritten.push_back(child);
+          const ASTNode term = transformTerm(child);
+          frame.changed = frame.changed || term != child;
+          frame.rewritten.push_back(term);
           continue;
         }
         if (std::optional<ASTNode> done = settle(child))
@@ -533,6 +532,76 @@ public:
       Frame& parent = stack.back();
       parent.changed = parent.changed || built != finished_node;
       parent.rewritten.push_back(built);
+    }
+    return result;
+  }
+
+  // A term that is neither Boolean nor Real, with every formula inside it
+  // rewritten as transform rewrites one: the condition of an if-then-else
+  // is a formula wherever the if-then-else stands. A Real term under it
+  // that no formula encloses has no registration to go to and is refused.
+  ASTNode transformTerm(const ASTNode& root)
+  {
+    struct Frame
+    {
+      ASTNode node;
+      size_t next = 0;
+      ASTVec rewritten;
+    };
+    std::vector<Frame> stack;
+    auto settle = [&](const ASTNode& node) -> std::optional<ASTNode> {
+      if (!Frontend::containsRealSyntax(node))
+        return node;
+      const auto memo = transformed_terms_.find(node);
+      if (memo != transformed_terms_.end())
+        return memo->second;
+      const SourceSort::Kind sort = node.GetSourceSort().kind();
+      if (sort == SourceSort::Kind::Bool)
+        return transform(node);
+      if (sort == SourceSort::Kind::Real || node.isRealTerm())
+        throw FrontendFailure(FrontendFailureKind::Unsupported,
+                              "unsupported Real syntax crossed a Boolean "
+                              "abstraction boundary");
+      return std::nullopt;
+    };
+    auto open = [&](const ASTNode& node) {
+      Frame frame;
+      frame.node = node;
+      frame.rewritten.reserve(node.Degree());
+      stack.push_back(std::move(frame));
+    };
+
+    if (std::optional<ASTNode> done = settle(root))
+      return *done;
+    open(root);
+    ASTNode result;
+    while (!stack.empty())
+    {
+      poll_();
+      Frame& frame = stack.back();
+      if (frame.next < frame.node.Degree())
+      {
+        const ASTNode child = frame.node[frame.next++];
+        if (std::optional<ASTNode> done = settle(child))
+          frame.rewritten.push_back(*done);
+        else
+          open(child);
+        continue;
+      }
+      const ASTNode built =
+          rebuildNodeWithChildren(&manager_, frame.node, frame.rewritten);
+      if (built.GetSourceSort() != frame.node.GetSourceSort())
+        throw FrontendFailure(FrontendFailureKind::InternalError,
+                              "a term changed sort when its formulas were "
+                              "registered");
+      transformed_terms_.emplace(frame.node, built);
+      stack.pop_back();
+      if (stack.empty())
+      {
+        result = built;
+        break;
+      }
+      stack.back().rewritten.push_back(built);
     }
     return result;
   }
@@ -794,6 +863,7 @@ private:
   PreparationPoller poll_;
   ASTVec definitions_;
   std::map<ASTNode, ASTNode, ExprLess> transformed_;
+  std::map<ASTNode, ASTNode, ExprLess> transformed_terms_;
   std::map<ASTNode, ASTNode, ExprLess> lifted_;
 };
 
@@ -1222,6 +1292,28 @@ bool Frontend::containsRealSyntax(const ASTNode& formula)
       pending.emplace_back(child, 0);
   }
   return false;
+}
+
+bool Frontend::realSyntaxOnlyUnderFormulas(const ASTNode& formula)
+{
+  std::unordered_set<std::uint64_t> seen;
+  ASTVec pending(1, formula);
+  while (!pending.empty())
+  {
+    const ASTNode node = pending.back();
+    pending.pop_back();
+    if (!containsRealSyntax(node) || !seen.insert(node.GetNodeNum()).second)
+      continue;
+    const SourceSort::Kind sort = node.GetSourceSort().kind();
+    const bool formula_or_real = sort == SourceSort::Kind::Bool ||
+                                 sort == SourceSort::Kind::Real ||
+                                 node.isRealTerm();
+    if (!formula_or_real)
+      return false;
+    for (const ASTNode& child : node.GetChildren())
+      pending.push_back(child);
+  }
+  return true;
 }
 
 void Frontend::validateCanonical(const LinearPolynomial& polynomial)
