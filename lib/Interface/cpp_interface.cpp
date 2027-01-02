@@ -125,6 +125,7 @@ void Cpp_interface::init()
   current_command_name.clear();
   current_command_supported = true;
   session_touched = false;
+  model_options_fixed = false;
   model_valid = false;
   current_command_rejected = false;
   current_command_active = false;
@@ -237,6 +238,10 @@ void Cpp_interface::nameCurrentAssertion(const std::string& name)
 void Cpp_interface::addParsedAssertion(const ASTNode& assertion)
 {
   AddAssert(assertion);
+  // Set here, not in AddAssert: declaring a RoundingMode symbol asserts
+  // its pin, and a declaration leaves the model options settable.
+  if (!current_command_rejected)
+    model_options_fixed = true;
   if (!current_command_rejected && current_assertion_name)
     assertion_names.back().emplace(bm.AssertLevels().back()->size() - 1,
                                    *current_assertion_name);
@@ -1479,6 +1484,7 @@ void Cpp_interface::checkSat(const ASTVec& assertionsSMT2,
     // interrupted search reports its budget gone, as this does.)
     model_valid = false;
     session_touched = true;
+    model_options_fixed = true;
     lastCheckWasAssuming = false;
     bm.clearUnknown();
     bm.noteUnknown(UnknownReason::Timeout, "the check was interrupted before it began");
@@ -1522,6 +1528,7 @@ void Cpp_interface::checkSat(const ASTVec& assertionsSMT2,
   // checkSatAssuming re-records after this returns.
   lastCheckWasAssuming = false;
   session_touched = true;
+  model_options_fixed = true;
 
   bm.GetRunTimes()->stop(RunTimes::Parsing);
   bm.clearUnknown();
@@ -1951,6 +1958,20 @@ void Cpp_interface::setOption(std::string option, std::string value)
   // Accept production options on either side of set-logic, as cvc5 and
   // Bitwuzla do. Restrictions needed by an option's implementation belong
   // in its handler (for example, global-declarations below).
+  //
+  // Model construction is tracked from the first assertion, so the two
+  // options that ask for a model can only be turned on before it, until
+  // reset. Turning one off needs no tracking and is accepted anywhere, as
+  // is repeating true. The core options stay settable: a check made
+  // after the change rebuilds what they need.
+  const auto keepModelOption = [&](bool current) {
+    if (!model_options_fixed || current || value == "false")
+      return;
+    const std::string msg = "set-option :" + option + " must come before "
+                            "anything is asserted or checked";
+    rejectCurrentCommand(msg);
+    endParseWithDiagnostic(msg);
+  };
   /*
       :diagnostic-output-channel
       :global-declarations
@@ -1990,6 +2011,7 @@ void Cpp_interface::setOption(std::string option, std::string value)
     // driver), NOT the self-check flag: asking for models is not asking
     // for them to be verified, and the driver defers construction to the
     // first read.
+    keepModelOption(produce_models);
     if (value == "true")
     {
       produce_models = true;
@@ -2038,6 +2060,7 @@ void Cpp_interface::setOption(std::string option, std::string value)
   }
   else if (option == "produce-assignments")
   {
+    keepModelOption(produce_assignments);
     produce_assignments = value == "true";
     bm.UserFlags.produce_models = produce_models || produce_assignments;
     success();
